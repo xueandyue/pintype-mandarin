@@ -1,0 +1,30 @@
+{
+  "name": "pintype-pinlian",
+  "version": "1.0.2",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json && vite build",
+    "preview": "vite preview",
+    "test": "node scripts/check-typing.mjs && node scripts/check-listening.mjs && node scripts/check-growth.mjs && node scripts/check-library.mjs && node scripts/check-outcomes.mjs && node scripts/check-survival.mjs && node scripts/check-release.mjs && node scripts/check-pronunciation.mjs && node scripts/check-accuracy.mjs",
+    "bank:build": "node --experimental-strip-types scripts/build-bank.mjs",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.8.0",
+    "pinyin-pro": "^3.27.0",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.8.4",
+    "@types/react": "^19.1.10",
+    "@types/react-dom": "^19.1.7",
+    "@types/node": "^22.18.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "typescript": "~5.9.2",
+    "vite": "^7.1.3"
+  }
+}

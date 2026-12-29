@@ -1,0 +1,32 @@
+PinType 1.0.2 — offline practice bank
+
+Character order: first 3,500 entries from the Table of General Standard Chinese Characters,
+via hanzi 4.1.2, lib/data/tongyong-guifan-2013.txt (Unicode Unihan kTGH).
+https://github.com/nieldlr/Hanzi
+See hanzi-MIT.txt and Unicode.txt.
+
+Word list and readings: selected and adapted from @pinyin-pro/data 1.3.1,
+json/modern.json. https://github.com/chinese-data/pinyin-pro-data
+Maintainer: zh-lx. Package license: ISC.
+Copyright (c) the @pinyin-pro/data contributors.
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
+AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
+OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.
+
+Readings cross-checked and normalized with pinyin-pro 3.29.5.
+See scripts/build-bank.mjs for selection rules. Local example overrides are maintained
+in src/data.ts and scripts/build-bank.mjs. No third-party recordings are bundled.
+
+PinType teaching examples, article texts, tone annotations and the application icon
+were generated with AI assistance. The project license applies to project-authored
+material to the extent of the contributors’ rights. The underlying third-party
+materials above retain their own terms. See docs/DATA_SOURCES.md in the source tree.

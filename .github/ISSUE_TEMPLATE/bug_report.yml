@@ -1,0 +1,28 @@
+name: 功能故障
+description: 报告练习、游戏、安装或保存异常
+title: "[故障] "
+body:
+  - type: markdown
+    attributes:
+      value: 请勿上传数据库、备份、录音或私人原文。安全漏洞请参照 SECURITY.md 私下反馈。
+  - type: input
+    id: environment
+    attributes:
+      label: 版本和运行环境
+      placeholder: 拼练 1.0.2，Windows 11 x64，桌面安装版，从旧版升级
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 最短复现步骤
+      description: 请说明从哪个页面开始、做了哪些操作，能否重复出现。
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 实际结果与预期结果
+      description: 可附已遮挡个人信息的截图。如果涉及进度，请说明是否同时打开多个窗口。
+    validations:
+      required: true

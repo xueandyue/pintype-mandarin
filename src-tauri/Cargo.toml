@@ -1,0 +1,28 @@
+[package]
+name = "pintype"
+version = "1.0.2"
+description = "PinType 拼练：离线拼音打字训练"
+authors = ["PinType"]
+license = "MIT"
+edition = "2021"
+
+[lib]
+name = "pintype_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset"] }
+rusqlite = { version = "0.32", features = ["bundled", "backup"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["clock"] }
+
+base64 = "0.23"
+flate2 = "1"
+sha2 = "0.10"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_UI_Controls_Dialogs"] }

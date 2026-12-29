@@ -1,0 +1,22 @@
+export type TrainingItem = { id: string; onlyRecorded?: boolean; audioId?: string; skill?: string; kind?: "review" | "pinyin" | "words" | "listening" | "contrast"; choices?: string[]; text: string; pinyin: string; note?: string; source?: string; focus?: boolean; context?: string; sentence?: string; start?: number; end?: number };
+export type Mistake = { id: number; item_text: string; expected: string; typed: string; category: string; count: number; last_seen: string; correct_streak: number; review_due?: string; review_last?: string; review_checks?: number; review_correct?: number; context?: string };
+export type CustomWord = { id: number; word: string; pinyin: string; note: string; created_at: string };
+export type ArticleToken = { text: string; pinyin: string; sentence?: string; start?: number; end?: number };
+export type Article = { id: number; revision?: number; edit_version?: number; title: string; content: string; tokens: ArticleToken[]; created_at: string };
+export type Attempt = { id: number; item_text: string; expected: string; typed: string; correct: boolean; mode: string; elapsed_ms: number; tags: string[]; created_at: string };
+export type ArticleProgress = { article_key: string; article_revision?: number; progress_version?: number; next_index: number; total: number };
+export type DailyCount = { game_right:number; kinds:number; day: string; count: number; correct_count: number };
+export type Paper = { id: string; day: string; completedDay?: string; items: TrainingItem[]; results: boolean[]; answers?: (string | null)[] };
+export type FlowError = { text: string; pinyin: string; typed: string; context: string; tags: string[] };
+export type FlowRun = {
+  rev?: number; articleRevision?: number; baseElapsed?: number; replaces?: string; answerId?: string; parentId?: string;
+  plain?: boolean;
+  id: string; articleId: number; title: string; total: number; cursor: number; elapsed: number;
+  missed: number; streak: number; best: number; legacyBest?: number; errors: FlowError[]; correcting?: FlowError; updated: string;
+};
+export type SpeedDay = { day:string; plain:boolean; runs:number; chars:number; elapsed:number; missed:number };
+export type Favorite={text:string;pinyin:string;context:string};
+export type Snapshot = { favorites:Favorite[];favorite_articles:number[]; flights:import('./endless').FlightRecord[]; speed_days: SpeedDay[]; flows: FlowRun[]; papers: Paper[]; recent: Attempt[]; attempts: Attempt[]; mistakes: Mistake[]; words: CustomWord[]; articles: Article[]; progress: ArticleProgress[]; daily_counts: DailyCount[]; mode_counts: Record<string, number>; correct_count: number; today_count: number; streak_days: number; total_count: number };
+export type AttemptInput = { endless?:import('./endless').Flight; survival?: import("./survival").Trip; flow?: FlowRun; item_text: string; expected: string; typed: string; correct: boolean; mode: string; elapsed_ms: number; tags: string[]; progress?: ArticleProgress; context?: string; paper?: Paper; event_id?: string };
+export type PageKey = "backup" | "growth" | "flow" | "home" | "assessment" | "contrast" | "listening" | "pinyin" | "words" | "article" | "mistakes" | "stats" | "library";
+export type GameMode = "rain" | "sprint" | "survival" | "boss";

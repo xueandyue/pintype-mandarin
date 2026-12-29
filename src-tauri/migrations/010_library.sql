@@ -1,0 +1,8 @@
+CREATE TABLE IF NOT EXISTS favorites (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  text TEXT NOT NULL,
+  pinyin TEXT NOT NULL,
+  context TEXT NOT NULL DEFAULT '',
+  UNIQUE(text,pinyin)
+);
+CREATE TABLE IF NOT EXISTS favorite_articles (article_id INTEGER PRIMARY KEY);

@@ -1,0 +1,54 @@
+.vault,.batch-articles {font-size:14px;color:#28334b}
+.vault p,.vault small,.batch-articles p,.article-batch-list span {font-size:13px;color:#647087;line-height:1.75;overflow-wrap:anywhere}
+.vault h3 {margin:4px 0;font-size:17px}
+.vault-tabs,.vault-actions,.vault-bar,.vault-confirm,.backup-row,.article-batch-list label {display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.vault-tabs {margin:12px 0 18px;gap:8px}
+.vault-tabs button,.file-picker {padding:10px 16px;border:1px solid #dee2ee;background:#fff;border-radius:10px;color:#53617a;font-size:14px;font-weight:500}
+.vault-tabs [aria-pressed=true] {background:#6557c6;color:white;border-color:#6557c6}
+.vault .panel,.batch-articles {padding:22px 24px;margin-bottom:16px}
+.vault-bar {justify-content:space-between}
+.vault-bar .search-input {min-width:150px;flex:1}
+.vault select {font-size:14px;padding:9px;border:1px solid #dcdfee;border-radius:8px;background:white;color:#485675}
+.vault input[type=checkbox],.batch-articles input {accent-color:#6656c6;vertical-align:middle}
+.vault-actions {margin:15px 0 10px;padding:10px 12px;border-radius:9px;background:#f6f6fb;color:#59677c;font-size:13px}
+.vault-actions>span {margin-right:auto}
+.vault-actions button {font-size:13px}
+.vault .danger-link,.vault .bad-line,.vault .inline-error,.batch-articles .inline-error {color:#b2433a}
+.vault-confirm {padding:12px;background:#fff4ed;border-radius:10px;color:#a94732}
+.vault-entry,.import-list>div {display:grid;grid-template-columns:22px 1.1fr 1.5fr 1.4fr 44px 32px;gap:12px;align-items:center;padding:13px 4px;border-bottom:1px solid #eff0f6;overflow-wrap:anywhere}
+.vault-entry>span {font:15px Consolas,monospace;color:#6151b6}
+.vault-empty {text-align:center;padding:40px 0}
+.vault-form>label,.vault-form>.vault-bar {display:block;margin:18px 0 7px;font-weight:600}
+.vault-form>.vault-bar {display:flex}
+.vault-form .button-row,.backup-preview .button-row {margin-top:20px}
+.vault-form input:not([type]),.vault-form textarea {padding:12px 14px;width:100%;font-family:inherit;color:#243452;display:block;border-radius:9px;border:1px solid #dce0ed;margin-top:7px}
+.vault-form input:not([type]),.vault-form textarea {font-size:14px;line-height:1.6}
+.vault-form textarea {resize:vertical;font-family:Consolas,"Microsoft YaHei",monospace}
+.file-picker {display:inline-block;position:relative;overflow:hidden;cursor:pointer;color:#5d50b1}
+.file-picker input {position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.file-picker:focus-within {outline:2px solid #7a69da}
+.import-list,.article-batch-list {max-height:340px;overflow:auto;margin:12px 0}
+.import-list>div {grid-template-columns:36px 1fr 2fr 1.3fr}
+.import-list>div>span:first-child {color:#677388}
+.article-batch-list label {padding:10px 0;border-bottom:1px solid #eee;overflow-wrap:anywhere}
+.batch-articles summary {cursor:pointer;font-weight:600;color:#594cb2}
+.star-mark {font:22px/1.2 "Segoe UI Symbol",sans-serif;color:#747e96;border:none;background:none;padding:3px;vertical-align:middle}
+.star-mark:hover,.star-mark[aria-pressed=true] {color:#ca811b}
+.article-card .vault-bar {width:100%;flex-wrap:nowrap}
+.vault .backup-intro {background:linear-gradient(115deg,#f1eeff,#f8fbff);border-color:#ded8fa}
+.backup-intro .vault-bar span {font-size:12px;color:#337763;background:#e1f4ed;padding:6px 10px;border-radius:16px}
+.backup-grid {display:flex;gap:12px;margin:18px 0}
+.backup-grid>div {flex:1;color:#606c80;font-size:13px;border-left:2px solid #cdc6f5;padding:0 12px}
+.backup-grid strong {display:block;font-size:22px;margin-top:5px;color:#373363}
+.backup-path {font-family:Consolas,monospace;user-select:text}
+.backup-row {padding:15px 0;border-top:1px solid #eceef5;gap:18px}
+.backup-row>div {flex:1;min-width:170px}
+.backup-row small {display:block;font-size:12px;margin-top:4px}
+.backup-row>span {color:#69778d;font-size:13px}
+.vault .vault-success {background:#e1f4ed;color:#226950;padding:12px 15px;border-radius:10px;user-select:text}
+@media(max-width:1080px){
+  .vault .panel {padding:16px}
+  .vault-actions,.vault-bar,.backup-row{gap:8px}
+  .vault-tabs button {padding:9px 12px}
+  .vault-entry {gap:7px}
+}

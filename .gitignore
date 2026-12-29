@@ -1,0 +1,47 @@
+node_modules/
+dist/
+src-tauri/target/
+*.log
+.DS_Store
+Thumbs.db
+
+# TypeScript build cache
+*.tsbuildinfo
+
+# Generated Windows installers in the project root
+/*_x64-setup.exe
+
+# Generated schemas and local tooling
+/src-tauri/gen/
+__pycache__/
+*.pyc
+.venv/
+.vscode/
+.idea/
+.env
+.env.*
+!.env.example
+*.pem
+*.pfx
+*.p12
+*.key
+
+# Personal data, backups and locally supplied recordings
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+*.sqlite-*
+*.db
+*.db-*
+*.pintype
+/resources/audio/*
+!/resources/audio/README.md
+!/resources/audio/manifest.json
+/PinType-*.exe
+/PinType-*.sha256
+/PinType-*.zip
+/PinType-*.json
+/PinType-*.csv
+/PinType.csv
+/release/
+*.tgz

@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "description": "Optional offline pronunciation recordings. The default package does not include recordings; add authorized files using a safe termId.",
+  "format": ["wav", "mp3", "ogg"],
+  "locale": "zh-CN",
+  "items": []
+}

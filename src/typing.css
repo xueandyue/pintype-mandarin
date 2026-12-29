@@ -1,0 +1,31 @@
+.panel.typing-switch {
+  max-width:1040px; margin:0 auto 20px; display:flex; align-items:center;
+  justify-content:space-between; gap:12px; flex-wrap:wrap; padding:14px 18px;
+}
+.typing-switch strong {font-size:14px}
+.typing-switch small,.speed-trend>small {display:block;font-size:12px;color:#677182;line-height:1.65;margin-top:3px}
+.typing-switch code {font:13px Consolas,monospace; margin-left:5px}
+.typing-live {display:flex;align-items:center;justify-content:center;gap:14px;margin:12px 0;font-size:14px}
+.typing-live,.flow-feedback .live-match {color:#21765e}
+.typing-live.off,.flow-feedback .live-off {color:#b14439}
+.panel.speed-trend {margin-top:22px;padding:20px 24px}
+.speed-head {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.speed-head h3 {margin:0 auto 0 0;font-size:17px}
+.speed-head .segmented button {font-size:13px;padding:6px 10px}
+.speed-summary {display:grid;grid-template-columns:repeat(4,1fr);margin:20px 0 18px;gap:10px;color:#697186;font-size:13px}
+.speed-summary strong {display:block;font-size:22px;color:#243049;margin-top:5px}
+.speed-summary div:first-child strong {color:#5e4fbc}
+.speed-summary small {font-size:12px;font-weight:400;color:#677182}
+.speed-bars {display:flex;padding:0 12px;background:linear-gradient(#eff0f5 1px,transparent 1px) 0 9px / 100% 42px}
+.speed-bars button {flex:1;min-width:0;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:8px;background:none;border:0;padding:0 1px;height:118px;color:#697186}
+.speed-bars span {font-size:11px;white-space:nowrap;height:18px}
+.speed-bars i {width:80%;max-width:36px;background:#bab0ee;border-radius:5px 5px 1px 1px}
+.speed-bars i.empty {background:#dfe1ea}
+.speed-bars button[aria-pressed=true] i {background:#6b59ca}
+.speed-bars button[aria-pressed=true] {color:#5341aa}
+.speed-detail,.speed-empty {background:#f6f5fc;color:#544596;line-height:1.7;padding:9px 14px;border-radius:9px;font-size:13px;margin:12px 0}
+@media(max-width:1100px) {
+  .typing-switch code {display:none}
+  .typing-switch .segmented button {padding:7px 9px}
+  .panel.speed-trend {padding:18px}
+}

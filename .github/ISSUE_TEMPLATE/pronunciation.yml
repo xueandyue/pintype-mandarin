@@ -1,0 +1,53 @@
+name: 读音纠错
+description: 报告轻声、儿化、多音字、分词、判分或听音差异
+title: "[读音] "
+body:
+  - type: markdown
+    attributes:
+      value: 请用最短的虚构例句重现问题。不要粘贴私人文章、个人路径、备份或录音。系统合成语音和屏幕答案可能不同。
+  - type: input
+    id: version
+    attributes:
+      label: 拼练版本与练习入口
+      placeholder: 1.0.2，文章训练，带声调逐题
+    validations:
+      required: true
+  - type: dropdown
+    id: symptom
+    attributes:
+      label: 出现问题的环节
+      options:
+        - 自动注音或分词
+        - 输入判分
+        - 听音或示范录音
+        - 错音复习或旧记录
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: 脱敏例句和目标位置
+      description: 用【】标出目标字词，并说明是否使用了生词、手工校音或收藏。
+      placeholder: 这【只】会带来新的问题。新建文章，无自定义词。
+    validations:
+      required: true
+  - type: input
+    id: actual
+    attributes:
+      label: 实际显示、输入及判分
+      placeholder: 输入 zhi3，界面提示 zhi1
+    validations:
+      required: true
+  - type: input
+    id: expected
+    attributes:
+      label: 建议读音和词义
+      placeholder: zhi3，表示仅仅
+    validations:
+      required: true
+  - type: textarea
+    id: contrast
+    attributes:
+      label: 对照句、词典或标准资料
+      placeholder: 这【只】会唱歌的鸟。这里是量词，读 zhi1。

@@ -1,0 +1,53 @@
+.growth-strip,.growth-strip button,.quest-row,.rank-panel,.rank-detail>div,.badge {display:flex;align-items:center}
+.growth-strip {padding:12px 18px;margin:0 0 16px;gap:18px;justify-content:space-between}
+.growth-strip button {border:none;background:none;color:#28344e;gap:13px;text-align:left;font-size:14px;padding:5px}
+.growth-strip button:first-child b {padding:11px;background:#eeebff;color:#594bb7;border-radius:12px}
+.growth-strip button:nth-child(2){flex:1;border-left:1px solid #e7e9f2;padding-left:22px;justify-content:space-between}
+.growth-strip button i {color:#6557bc;font-style:normal;font-size:13px}
+.growth-strip button:hover strong,.growth-strip button:hover i {color:#5231b6;text-decoration:underline}
+.growth-strip button.launch-link {border-radius:10px;padding:12px 16px;color:#17616f;background:#e3f5f5;font-weight:600}
+.growth-strip button.launch-link:hover {background:#c9eceb}
+.growth-strip small,.growth-page small {display:block;color:#637085;font-size:12px;margin-top:5px;line-height:1.5}
+.rank-panel {gap:24px;padding:24px 30px;border-radius:17px;color:white;background:radial-gradient(circle at 84% -10%,#8784e0,transparent 50%),linear-gradient(110deg,#403985,#6663be);box-shadow:0 6px 24px #41398015}
+.rank-medal {width:78px;height:78px;display:grid;place-content:center;border:2px solid #ffda99;border-radius:50%;text-align:center;background:#fff1;box-shadow:0 0 0 5px #fff1}
+.rank-medal b {font-size:30px;color:#ffe1ac}
+.rank-panel small {color:#f3f2ff;margin:0}
+.rank-detail {flex:1}
+.rank-detail>div {justify-content:space-between;gap:8px;font-size:13px;color:#f7f5ff}
+.rank-detail strong {font-size:20px;color:white}
+.rank-track,.quest-track {border-radius:10px;overflow:hidden;height:8px;background:#ffffff36;margin:14px 0}
+.rank-track i,.quest-track i {display:block;height:100%;background:#ffd591;border-radius:inherit}
+.rank-total {text-align:center;border-left:1px solid #fff4;padding:5px 0 5px 26px}
+.rank-total b {display:block;font-size:25px;margin-bottom:6px}
+.quest-panel,.paint-rewards {padding:20px 24px;margin:18px 0}
+.growth-page .section-head h3 {font-size:17px;margin:0}
+.quest-row {display:grid;grid-template-columns:36px 1.3fr 1fr 48px 46px 80px;gap:12px;padding:13px 0;border-top:1px solid #eff0f6;font-size:14px}
+.quest-row>b {display:grid;place-items:center;border-radius:10px;height:36px;background:#efedff;color:#6252b8}
+.quest-row.earned>b {background:#e0f6ed;color:#22755a}
+.quest-row>span,.quest-row>strong {color:#6254b5;font-size:13px;text-align:center}
+.quest-track {background:#eeecf8}
+.quest-track i {background:#9686e8}
+.earned .quest-track i {background:#4eb498}
+.earned>span:last-child {color:#217562}
+.quest-panel p,.rank-note {margin:7px 0 0;font-size:12px;line-height:1.7;color:#657286}
+.paint-rewards>div:last-child,.badges {display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.paint-rewards>div:last-child>div {display:grid;grid-template-columns:38px auto;align-items:center;font-size:14px}
+.paint-rewards i {grid-row:span 2;width:28px;height:34px;border-radius:50% 50% 46% 46%}
+.paint-rewards .locked {color:#6e7588}
+.paint-rewards .locked i {filter:grayscale(.65);opacity:.65}
+.badges {grid-template-columns:repeat(3,1fr)}
+.panel.badge {gap:12px;padding:17px;font-size:14px}
+.badge b {display:grid;place-items:center;flex-shrink:0;width:42px;height:42px;border-radius:50%;background:#eef0f6;color:#8992a6;font-size:20px}
+.badge.unlocked b {background:#fff1cd;color:#9e6519;box-shadow:inset 0 0 0 3px #ffe6a5}
+.badge.unlocked small:last-child {color:#277b60}
+.rank-note {margin-top:16px}
+.growth-page .quest-panel .section-head {margin-bottom:14px}
+.air-tile .game-tile-symbol {color:#137572;background:#e2f4f4;font-size:22px}
+@media(max-width:1100px){
+ .growth-strip{padding:9px 10px;gap:10px}
+ .growth-strip button:nth-child(2){padding-left:12px}
+ .growth-strip button.launch-link {padding:10px}
+ .panel.badge{padding:13px;gap:9px}
+ .quest-row{gap:7px}
+ .rank-panel {gap:16px;padding:19px 23px}
+}

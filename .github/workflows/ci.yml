@@ -1,0 +1,52 @@
+name: Windows checks
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      installer:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.14.0'
+          package-manager-cache: false
+      - run: npm ci
+      - name: Windows toolchain
+        run: rustup default stable-x86_64-pc-windows-msvc
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.65.3
+      - run: npm test
+      - run: npm run build
+      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
+      - run: python -X utf8 scripts/check-ui.py
+      - name: Build and verify a versioned NSIS installer
+        if: inputs.installer
+        shell: pwsh
+        run: ./scripts/package-release.ps1 -Tag $env:GITHUB_REF_NAME
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.installer
+        with:
+          name: windows-x64
+          path: |
+            release/*.exe
+            release/*.sha256
+            release/notes.md
+          if-no-files-found: error
+          retention-days: 7

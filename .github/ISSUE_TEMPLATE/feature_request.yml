@@ -1,0 +1,22 @@
+name: 功能建议
+description: 提出有助于练习或使用的改进
+title: "[建议] "
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: 你想完成什么练习
+      description: 请说明当前步骤和具体困难，不必提供私人素材。
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 希望如何改进
+      description: 用一个示例说明改进后的操作和结果。
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 现有替代方法或其他考虑

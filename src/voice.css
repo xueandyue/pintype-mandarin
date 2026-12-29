@@ -1,0 +1,57 @@
+.ear-levels {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:20px 0}
+.ear-levels button {text-align:left;padding:19px;background:white;border:1px solid #e2e5ef;border-radius:15px;color:#283348}
+.ear-levels button[aria-pressed=true] {background:#f6f5ff;border-color:#8373dc;box-shadow:inset 0 0 0 1px #8373dc}
+.ear-levels button:hover {border-color:#9386e0}
+.ear-level-title,.ear-setup,.ear-course,.ear-tools,.ear-confirm,.voice-head,.lesson-steps,.lesson-detail,.vocal-sequence {display:flex;align-items:center;gap:12px}
+.ear-level-title b,.lesson-steps b {display:inline-grid;place-items:center;background:#f1f0f8;color:#6357b4;border-radius:9px;width:32px;height:32px;font-size:13px}
+.ear-levels [aria-pressed=true] b,.lesson-steps [aria-pressed=true] b {background:#6757c9;color:white}
+.ear-level-title strong {font-size:17px}
+.ear-level-title i {margin-left:auto;font-size:12px;font-style:normal;color:#657187}
+.ear-hint,.ear-stat {display:block;font-size:13px;color:#606b80;line-height:1.7}
+.ear-hint {min-height:48px;margin:14px 0 8px}
+.ear-stat {border-top:1px solid #e7e6f3;padding-top:12px;color:#5548a5;font-weight:500}
+.ear-box {margin:16px 0;padding:21px 24px}
+.ear-box h3 {margin:0;font-size:17px}
+.ear-box p,.voice-panel p,.voice-head label {font-size:13px;color:#626d82;line-height:1.65;margin:8px 0}
+.ear-box .section-head {margin:0 0 12px}
+.ear-setup {margin:17px 0 12px;gap:22px;flex-wrap:wrap;font-size:14px}
+.ear-setup .primary-button {margin-left:auto}
+.ear-box input,.voice-panel input {accent-color:#6958c6;vertical-align:middle}
+.ear-tools,.voice-head,.ear-course,.lesson-detail {justify-content:space-between}
+.ear-tools {margin:14px 0;flex-wrap:wrap}
+.ear-tools .search-input {width:44%;min-width:180px}
+.ear-row {border-top:1px solid #ebeaf3;display:grid;grid-template-columns:minmax(150px,1fr) 112px 72px 58px 50px;gap:8px;align-items:center;padding:12px 0;font-size:14px}
+.ear-row small {margin-top:4px;display:block;font:14px Consolas,monospace;overflow-wrap:anywhere}
+.ear-row span,.ear-row small {color:#636e81}
+.ear-row span {font-size:12px}
+.ear-file {display:inline-grid;place-items:center;position:relative;border:1px solid #ded9f5;border-radius:8px;font-size:13px;color:#594bb2;padding:7px;overflow:hidden}
+.ear-file:focus-within {outline:2px solid #7564d5}
+.ear-file:has(:disabled){opacity:.5}
+.ear-file input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.ear-row .ear-remove {color:#ae4841}
+.ear-confirm,.ear-notice {background:#f4f2ff;border-radius:10px;padding:10px 14px;font-size:14px}
+.ear-confirm {position:sticky;top:8px;z-index:1}
+.ear-confirm span {flex:1;overflow-wrap:anywhere}
+.voice-panel {text-align:left;background:#fbfbfe;padding:14px 18px}
+.voice-panel .voice-head label {margin:0}
+.voice-panel p[role=status] {color:#5647ab;margin-bottom:0}
+.vocal-lesson {margin:18px 0;border:1px solid #e6e4f2;border-radius:12px;padding:12px 16px 8px}
+.lesson-steps {gap:20px}
+.lesson-steps button {display:flex;align-items:center;gap:7px;font-size:14px;color:#667085;border:0;background:transparent;padding:4px}
+.lesson-steps b {border-radius:50%;width:23px;height:23px}
+.lesson-steps [aria-pressed=true] {color:#5541b4;font-weight:600}
+.lesson-detail {min-height:65px}
+.lesson-detail button {white-space:nowrap}
+.lesson-detail p {margin:7px 0}
+.vocal-sequence span {display:grid;text-align:center;font-size:20px;font-weight:600;min-width:40px}
+.vocal-sequence small {font-weight:400;color:#5d50b0}
+@media(max-width:1110px){
+  .ear-levels {gap:10px}
+  .ear-levels button {padding:15px 12px}
+  .ear-level-title {gap:7px}
+  .ear-level-title strong {font-size:15px}
+  .ear-box {padding:18px}
+  .ear-setup {gap:10px;font-size:13px}
+  .ear-setup .segmented button {padding:7px 10px}
+  .ear-level-title b {width:27px;height:27px}
+}

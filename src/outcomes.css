@@ -1,0 +1,14 @@
+.outcomes .section-head { align-items:center; gap:16px; flex-wrap:wrap; }
+.outcomes .section-head h3 { margin-bottom:0; }
+.outcome-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:20px 0 12px; }
+.outcome-grid > div { border-radius:14px; padding:16px 18px; background:#f5f5fc; color:#595f79; font-size:13px; }
+.outcome-grid > div:last-child { background:#eaf8f2; color:#286f59; }
+.outcome-grid span { display:block; margin-bottom:8px; }
+.outcome-grid strong { font-size:26px; font-variant-numeric:tabular-nums; color:var(--violet-deep); }
+.outcome-grid > div:last-child strong { color:#197457; }
+.outcomes p,.paper-change { overflow-wrap:anywhere; margin:8px 0; }
+.outcome-paper { border-top:1px solid var(--line); margin-top:18px; padding-top:14px; }
+.outcome-paper h3 { display:inline-block; font-size:15px; margin-right:14px; }
+.outcome-paper b,.paper-change strong { color:var(--violet-deep); }
+.practice-end .button-row { flex-wrap:wrap; }
+.practice-end .end-stats:has(> div:nth-child(2):last-child) { grid-template-columns:repeat(2,1fr); }
