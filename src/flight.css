@@ -39,7 +39,7 @@
 .air-body small,.air-stop small {color:#63748b}
 .air-question input {flex:1;min-width:0;font:19px Consolas,monospace;padding:13px 16px;border:1px solid #ced9e9;border-radius:12px;color:#1d4265;background:#fafcff}
 .air-question input:focus {outline:3px solid #bce3eb;border-color:#358ea3}
-.air-question input::placeholder {font:14px "Microsoft YaHei",sans-serif;color:#73839e}
+.air-question input::placeholder {font:14px "PingFang SC", "Microsoft YaHei",sans-serif;color:#73839e}
 .air-banner {font-size:13px;line-height:1.6;color:#2b7084;background:#eaf6f8;border-radius:9px;padding:10px 15px}
 .air-banner span:last-child {white-space:nowrap}
 .air-meter {height:6px;background:#edf1f7;border-radius:10px;overflow:hidden}

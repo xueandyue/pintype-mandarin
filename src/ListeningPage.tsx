@@ -1,13 +1,36 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
 import { PageIntro } from "./Pages";
-import { audioKey, playPronunciation, stopPronunciation } from "./audio";
+import { localMandarinVoice, regionalVoice, selectRegionalVoice, audioKey, playPronunciation, stopPronunciation } from "./audio";
 import { earDeck, stages, weeklyListening } from "./listening";
 import { plainLetters, spelling } from "./pinyin";
 import type { Attempt, TrainingItem } from "./types";
 import "./voice.css";
 
-type Inventory = Record<string,{personal:boolean;extension:string}>;
+function RegionalVoiceChoice({disabled}: {disabled: boolean}) {
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [selected, setSelected] = useState(regionalVoice);
+  useEffect(() => {
+    const synth = window.speechSynthesis;
+    if (!synth) return;
+    const update = () => setVoices(synth.getVoices());
+    update();
+    synth.addEventListener("voiceschanged", update);
+    return () => synth.removeEventListener("voiceschanged", update);
+  }, []);
+  if (localMandarinVoice(voices, "")) return null;
+  const options = voices.filter(v => v.voiceURI && localMandarinVoice([v], v.voiceURI));
+  if (!options.length) return null;
+  return <p><label>本次使用的地区语音　<select disabled={disabled} value={selected} onChange={event => {
+    selectRegionalVoice(event.target.value);
+    setSelected(event.target.value);
+  }}>
+    <option value="">仅使用普通话和自备录音</option>
+    {options.map(v => <option key={v.voiceURI} value={v.voiceURI}>{v.name}（{v.lang}）</option>)}
+  </select></label>　台湾国语的读音可能与判分标准不同。重启后恢复默认设置。</p>;
+}
+
+type Inventory = Record<string,{personal:boolean;extension:string;format_ok?:boolean}>;
 type Props = {
   attempts:Attempt[];
   onStart:(items:TrainingItem[],limit:number,title:string)=>void;
@@ -21,11 +44,55 @@ function resource(inventory:Inventory,item:TrainingItem) {
 async function scan():Promise<Inventory> {
   return isTauri()?invoke<Inventory>("list_pronunciations"):{};
 }
-async function readRecording(file:File) {
+function recordingFormats() {
+  const audio = new Audio();
+  const formats: Record<string, string[]> = {
+    wav: ["audio/wav"],
+    mp3: ["audio/mpeg"],
+    ogg: ['audio/ogg; codecs="vorbis"', 'audio/ogg; codecs="opus"'],
+  };
+  return Object.keys(formats).filter(ext => formats[ext].some(type => audio.canPlayType(type)));
+}
+
+// The decoder sniffs the payload and can accept a renamed file. Check the
+// container separately before decoding, without trusting the browser MIME type.
+function recordingExtension(bytes: Uint8Array) {
+  const signature = (offset: number, value: string) =>
+    [...value].every((c,i) => bytes[offset+i] === c.charCodeAt(0));
+  if ((signature(0,"RIFF") || signature(0,"RF64")) && signature(8,"WAVE")) return "wav";
+  if (signature(0,"OggS") && bytes[4] === 0 && bytes[26]) {
+    const packet = 27 + bytes[26];
+    if (signature(packet,"OpusHead") || signature(packet,"\x01vorbis")) return "ogg";
+  }
+
+  // ID3 is metadata, not proof of an MP3. Look for a Layer III frame after it.
+  let offset = 0;
+  if (signature(0,"ID3")) {
+    if (bytes.length < 10 || bytes[3] < 2 || bytes[3] > 4) return;
+    let size = 0;
+    for (const b of bytes.subarray(6,10)) {
+      if (b > 127) return;
+      size = size * 128 + b;
+    }
+    offset = 10 + size + (bytes[3] === 4 && (bytes[5] & 16) ? 10 : 0);
+  }
+  if (offset + 4 > bytes.length) return;
+  const flags = bytes[offset+1], rate = bytes[offset+2];
+  if (bytes[offset] === 0xff && (flags & 0xe6) === 0xe2 && (flags & 0x18) !== 8 &&
+      (rate & 0xf0) !== 0xf0 && (rate & 12) !== 12) return "mp3";
+}
+
+async function readRecording(file:File, formats:string[]) {
   const extension=file.name.split(".").pop()?.toLowerCase();
-  if(!extension || !["wav","mp3","ogg"].includes(extension) || !file.size || file.size>5*1024*1024)
-    throw Error("请选择不超过 5 MB 的 WAV、MP3 或 OGG 录音。");
+  if(!extension || !formats.includes(extension)) throw Error("本机不支持这种录音格式，原录音已保留。");
+  if(!file.size || file.size>5*1024*1024) throw Error("请选择不超过 5 MB 的非空录音。");
   const data=await file.arrayBuffer();
+  const bytes=new Uint8Array(data);
+  const detected=recordingExtension(bytes);
+  if (!detected) throw Error("无法识别录音格式，原录音保留。");
+  if (detected!==extension) {
+    throw Error(`文件内容是 ${detected.toUpperCase()}，与扩展名 .${extension} 不符。请使用正确的扩展名，原录音已保留。`);
+  }
   const ctx=new AudioContext();
   try {
     const decoded=await ctx.decodeAudioData(data.slice(0));
@@ -33,7 +100,6 @@ async function readRecording(file:File) {
   }catch{
     throw Error("音频无法解码或超过 60 秒，原录音保留。");
   }finally{await ctx.close();}
-  const bytes=new Uint8Array(data);
   let binary="";
   for(let i=0;i<bytes.length;i+=32768) binary+=String.fromCharCode(...bytes.subarray(i,i+32768));
   return {extension,bytesBase64:btoa(binary)};
@@ -45,6 +111,7 @@ export function ListeningPage({attempts,onStart,onTrain}:Props) {
     const index=stages.findIndex(s=>s.title===last);
     return index<0?1:index;
   });
+  const [formats]=useState(recordingFormats);
   const [inventory,setInventory]=useState<Inventory>({});
   const [limit,setLimit]=useState(()=>{
     const value=Number(localStorage.getItem("pintype.earLimit"));
@@ -63,8 +130,13 @@ export function ListeningPage({attempts,onStart,onTrain}:Props) {
   const [pending,setPending]=useState<{item:TrainingItem;file?:File}>();
   const stage=stages[level];
   const stats=weeklyListening(attempts);
+  // Keep unsupported recordings in management, but never queue them in recording-only mode.
   const recorded=stage.items.filter(item=>resource(inventory,item));
-  const pool=only?recorded:stage.items;
+  const playable=recorded.filter(item=>{
+    const entry=resource(inventory,item);
+    return entry && entry.format_ok !== false && formats.includes(entry.extension);
+  });
+  const pool=only?playable:stage.items;
   const locked=busy || !!pending;
   useEffect(()=>{
     let alive=true;
@@ -91,7 +163,7 @@ export function ListeningPage({attempts,onStart,onTrain}:Props) {
         const {item,file}=change;
         if(!isTauri()) throw Error("请在桌面版管理本地录音。");
         if(file){
-          const audio=await readRecording(file);
+          const audio=await readRecording(file,formats);
           await invoke("save_pronunciation",{termId:audioKey(item),...audio});
         }else{
           const entry=resource(inventory,item);
@@ -122,6 +194,7 @@ export function ListeningPage({attempts,onStart,onTrain}:Props) {
     <PageIntro eyebrow="普通话训练" title="听音与跟读"
       description="先听再答，提交后跟读。按自己的节奏，从近音辨别练到整句听写。"
       action={<button className="secondary-button" disabled={inactive} onClick={()=>{reset();setManage(!manage);}}>{manage?"返回听力训练":"录音管理"}</button>}/>
+    <RegionalVoiceChoice disabled={inactive}/>
     <div className="ear-levels" role="group" aria-label="听力级别">
       {stages.map((s,i)=>{
         const row=stats[i];
@@ -135,14 +208,18 @@ export function ListeningPage({attempts,onStart,onTrain}:Props) {
       })}
     </div>
     {!manage?<><section className="panel ear-box">
-      <div className="section-head"><h3>{stage.title}</h3><span className="soft-label">录音覆盖 {recorded.length} / {stage.items.length}</span></div>
+      <div className="section-head"><h3>{stage.title}</h3><span className="soft-label">已有录音 {recorded.length} · 本机可用 {playable.length} / {stage.items.length}</span></div>
       <div className="ear-setup">
         <div className="segmented" role="group" aria-label="每组题数">{[5,10,20].map(n=><button key={n} className={limit===n?"selected":""} aria-pressed={limit===n} onClick={()=>{setLimit(n);localStorage.setItem('pintype.earLimit',String(n));}}>{n} 题</button>)}</div>
         <label><input type="checkbox" checked={only} onChange={e=>{setOnly(e.target.checked);localStorage.setItem("pintype.earOnly",e.target.checked?"yes":"no");}}/> 只用本地录音</label>
         <label><input type="checkbox" checked={auto} onChange={e=>{setAuto(e.target.checked);localStorage.setItem("pintype.earAuto",e.target.checked?"yes":"no");}}/> 自动播放</label>
         <button className="primary-button" disabled={inactive||!pool.length} onClick={()=>onStart(earDeck(pool,only),limit,stage.title)}>开始听音 · {Math.min(limit,pool.length)} 题 →</button>
       </div>
-      <p>{busy?"正在扫描本机录音…":!pool.length?"这一级还没有录音，可到录音管理添加，或取消勾选使用本机中文语音。":only?"仅使用已有录音，实际题数以可用资源为准。":"优先播放本地示范录音，缺少时使用本机中文语音。听不到声音时不会计错。"}</p>
+      <p>{busy ? "正在扫描本机录音…"
+        : only && !playable.length && recorded.length ? "这一级没有可用录音，文件格式异常或本机不支持。请到录音管理替换录音，或取消勾选「只用本地录音」。"
+        : only && !playable.length ? "这一级还没有录音，可到录音管理添加，或取消勾选使用本机中文语音。"
+        : only ? "仅使用本机支持的录音格式，不使用合成语音。"
+        : "优先播放本地示范录音，缺少或无法解码时使用本机中文语音。听不到声音时不会计错。"}</p>
       {message && <p role="status">{message}</p>}
     </section>
     <section className="panel ear-box ear-course"><div><h3>发音教学 · 从易混音开始</h3>
@@ -151,7 +228,7 @@ export function ListeningPage({attempts,onStart,onTrain}:Props) {
     </section></>:<section className="panel ear-box">
       <div className="section-head"><h3>{stage.title} · 本地录音 {recorded.length} / {stage.items.length}</h3>
         <button className="text-link" disabled={inactive} onClick={()=>void update()}>重新扫描</button></div>
-      <p>支持 WAV、MP3、OGG，每条最多 5 MB、60 秒。请试听确认读音，个人录音优先于同名内置录音。</p>
+      <p>{formats.length ? '本机可导入 '+formats.join('、').toUpperCase()+'，每条最多 5 MB、60 秒。' : '本机未检测到可导入的录音格式。'}请试听确认读音，个人录音优先于同名内置录音。</p>
       <div className="ear-tools">
         <input className="search-input" aria-label="搜索录音" placeholder="搜索汉字或拼音" disabled={inactive} value={query} onChange={e=>{setQuery(e.target.value);setPage(0);}}/>
         <div className="segmented">{["全部","已有录音","待添加"].map(f=><button disabled={inactive} key={f} className={filter===f?"selected":""} onClick={()=>{setFilter(f);setPage(0);}}>{f}</button>)}</div>
@@ -166,9 +243,9 @@ export function ListeningPage({attempts,onStart,onTrain}:Props) {
         const source=resource(inventory,item);
         return <div className="ear-row" key={item.id}>
           <div title={audioKey(item)}><strong>{item.text}</strong><small>{item.pinyin}</small></div>
-          <span>{source?(source.personal?"个人":"内置")+" · "+source.extension.toUpperCase():"待添加"}</span>
+          <span>{source?(source.personal?"个人":"内置")+" · "+source.extension.toUpperCase()+(source.format_ok===false?"（格式异常）":formats.includes(source.extension)?"":"（本机不支持）"):"待添加"}</span>
           <button className="text-link" disabled={locked||!!playing&&playing!==item.id} onClick={()=>void preview(item)}>{playing===item.id?"停止":source?"试听":"听合成"}</button>
-          <label className="ear-file">{source?"替换":"导入"}<input type="file" accept=".mp3,.wav,.ogg" disabled={inactive}
+          <label className="ear-file">{source?"替换":"导入"}<input type="file" accept={formats.map(ext=>"."+ext).join(",")} disabled={inactive||!formats.length}
             aria-label={"导入或替换"+item.text} onChange={e=>{
               const file=e.target.files?.[0];e.target.value="";
               if(!file) return;

@@ -217,7 +217,7 @@ function numberedAnswer(expected:string[], typed:string) {
         }
       }
     }
-    index+=normalized.split(/(?<=[0-5])(?=[a-z])/).length;
+    index+=1+(normalized.match(/[0-5](?=[a-z])/g)?.length ?? 0);
     return normalized;
   }).replace(/['’]/g,' ');
 }

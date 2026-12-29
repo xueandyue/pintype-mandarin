@@ -1,5 +1,15 @@
 import { pronunciationUrl } from './storage';
 import type { TrainingItem } from './types';
+// Keep regional voice consent local to this running app, outside transferable backups.
+export let regionalVoice = "";
+export function selectRegionalVoice(uri: string) { regionalVoice = uri; }
+
+export function localMandarinVoice(voices: SpeechSynthesisVoice[], fallback = regionalVoice) {
+  const local = voices.filter(v => v.localService);
+  return local.find(v => /^zh[-_](Hans[-_])?CN$/i.test(v.lang))
+    ?? local.find(v => /^(zh[-_]Hans|cmn([-_]Hans)?([-_]CN)?)$/i.test(v.lang))
+    ?? local.find(v => !!fallback && v.voiceURI === fallback && /^zh[-_](Hant[-_])?TW$/i.test(v.lang));
+}
 let generation = 0;
 let active: HTMLAudioElement | undefined;
 let cancelPending: (() => void) | undefined;
@@ -8,23 +18,42 @@ export async function localAudio(item: TrainingItem) {
   return await pronunciationUrl(audioKey(item)) ?? (item.audioId ? await pronunciationUrl(item.audioId) : null);
 }
 export function stopPronunciation() { generation++; cancelPending?.(); cancelPending = undefined; active?.pause(); active = undefined; window.speechSynthesis?.cancel(); }
+class UnsupportedRecording extends Error {}
+
+function playbackError(audio: HTMLAudioElement, error?: DOMException) {
+  // MediaError 3 = decoding failed, 4 = unsupported source.
+  if (audio.error?.code === 3 || audio.error?.code === 4 || error?.name === 'NotSupportedError') {
+    return new UnsupportedRecording("本机无法解码此录音。原文件已保留，请在录音管理中换用可播放的格式。");
+  }
+  return new Error("本地录音无法播放，请检查文件和播放权限。");
+}
+
+async function playRecording(source: string, speed: number) {
+  const audio = new Audio(source+"?v="+Date.now()); active = audio;
+  audio.playbackRate=speed;
+  audio.preservesPitch=true;
+  await new Promise<void>((resolve, reject) => {
+    let settled=false;
+    const timer = window.setTimeout(() => finish(new Error('录音播放超时')), 90000);
+    const finish = (error?: Error) => { if(settled) return; settled=true; clearTimeout(timer); active=undefined; audio.onended = null; audio.onerror = null; cancelPending = undefined; audio.pause(); error ? reject(error) : resolve(); };
+    cancelPending = () => finish(new Error('播放已取消'));
+    audio.onended = () => finish(); audio.onerror = () => finish(playbackError(audio));
+    void audio.play().catch(error => finish(playbackError(audio, error)));
+  });
+}
+
 export async function playPronunciation(item: TrainingItem, speed=1): Promise<string> {
   stopPronunciation(); const ticket = generation;
   const source = await localAudio(item);
   if (ticket !== generation) throw new Error('播放已取消');
   if (source) {
-    const audio = new Audio(source+"?v="+Date.now()); active = audio;
-    audio.playbackRate=speed;
-    audio.preservesPitch=true;
-    await new Promise<void>((resolve, reject) => {
-      let settled=false;
-      const timer = window.setTimeout(() => finish(new Error('录音播放超时')), 90000);
-      const finish = (error?: Error) => { if(settled) return; settled=true; clearTimeout(timer); active=undefined; audio.onended = null; audio.onerror = null; cancelPending = undefined; audio.pause(); error ? reject(error) : resolve(); };
-      cancelPending = () => finish(new Error('播放已取消'));
-      audio.onended = () => finish(); audio.onerror = () => finish(new Error('本地录音无法播放，请检查文件'));
-      void audio.play().catch(() => finish(new Error('本地录音无法播放')));
-    });
-    return '本地录音';
+    try {
+      await playRecording(source, speed);
+      return '本地录音';
+    } catch (error) {
+      if (ticket !== generation) throw new Error('播放已取消');
+      if (!(error instanceof UnsupportedRecording) || item.onlyRecorded) throw error;
+    }
   }
   if(item.onlyRecorded) throw new Error("找不到本地示范录音，请返回检查资源。");
   const synth = window.speechSynthesis;
@@ -34,8 +63,8 @@ export async function playPronunciation(item: TrainingItem, speed=1): Promise<st
     const timer = window.setTimeout(finish, 1200); synth.addEventListener('voiceschanged', finish);
   });
   if (ticket !== generation) throw new Error('播放已取消');
-  const voice = synth.getVoices().find(v => /^zh[-_]CN$/i.test(v.lang) && v.localService);
-  if (!voice) throw new Error('未找到本机中文语音。请安装 Windows 中文语音包，或按音频资源说明添加录音。');
+  const voice = localMandarinVoice(synth.getVoices());
+  if (!voice) throw new Error('未找到本机中文语音。请下载普通话语音、添加录音，或到「听音与跟读」选择可用的地区语音。');
   await new Promise(resolve => window.setTimeout(resolve, 80));
   if (ticket !== generation) throw new Error('播放已取消');
   await new Promise<void>((resolve, reject) => {
@@ -51,5 +80,5 @@ export async function playPronunciation(item: TrainingItem, speed=1): Promise<st
     };
     try { synth.speak(speech); } catch { finish(new Error('本机合成语音播放失败')); }
   });
-  return '本机合成语音（仅供参考）';
+  return source ? '录音无法解码，已使用本机合成语音（仅供参考）' : '本机合成语音（仅供参考）';
 }

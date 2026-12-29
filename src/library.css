@@ -23,7 +23,7 @@
 .vault-form .button-row,.backup-preview .button-row {margin-top:20px}
 .vault-form input:not([type]),.vault-form textarea {padding:12px 14px;width:100%;font-family:inherit;color:#243452;display:block;border-radius:9px;border:1px solid #dce0ed;margin-top:7px}
 .vault-form input:not([type]),.vault-form textarea {font-size:14px;line-height:1.6}
-.vault-form textarea {resize:vertical;font-family:Consolas,"Microsoft YaHei",monospace}
+.vault-form textarea {resize:vertical;font-family:Consolas,"PingFang SC", "Microsoft YaHei",monospace}
 .file-picker {display:inline-block;position:relative;overflow:hidden;cursor:pointer;color:#5d50b1}
 .file-picker input {position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
 .file-picker:focus-within {outline:2px solid #7a69da}

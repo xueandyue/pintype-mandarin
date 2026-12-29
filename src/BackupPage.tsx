@@ -78,7 +78,7 @@ export function BackupPage({lock,emergency=false}:{lock:RefObject<boolean>;emerg
   return <div className="content-page vault">
     <div className="page-intro"><div><span className="section-kicker">我的内容</span><h1>备份与恢复</h1>
       <p>备份保存在本机。建议将副本另存到其他磁盘，换电脑时可直接导入。</p></div></div>
-    {!isTauri()&&<p className="inline-error">请在 Windows 桌面版中管理备份。</p>}
+    {!isTauri()&&<p className="inline-error">请在 桌面版中管理备份。</p>}
     {message&&<p role="status" className="vault-success">{message}</p>}
     {error&&<p role="alert" className="inline-error">{error}</p>}
     {preview?<section className="panel backup-preview">

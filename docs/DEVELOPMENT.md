@@ -1,5 +1,7 @@
 # Windows 开发与验证
 
+macOS 13+ 的工具链、打包与验收见 [macOS 开发指南](MACOS.md)。
+
 [项目结构](ARCHITECTURE.md) · [参与贡献](../CONTRIBUTING.md) · [发布流程](RELEASING.md)
 
 ## 环境

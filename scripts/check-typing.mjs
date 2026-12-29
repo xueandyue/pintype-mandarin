@@ -12,6 +12,9 @@ const server = await createServer({
 try {
   const load = name => server.ssrLoadModule("/src/" + name + ".ts");
   const { analyzePinyin, inputStatus, spelling } = await load("pinyin");
+  for (const typed of ["zhong1guo2 ren2", "zhong1guo2ren2", "zhong1guo2 rén"]) {
+    assert.ok(analyzePinyin("zhong1 guo2 ren2", typed).correct, typed);
+  }
   const { characterBank, phraseBank } = await load("data");
   const { readingBank, sentenceBank } = await load("readingBank");
   const { profile } = await load("coach");

@@ -98,7 +98,7 @@ export function SpeakingPractice({items,disabled,onRecordingChange}:{
       release();
       if(alive.current){
         change("idle");
-        setMessage("无法开始录音。请检查麦克风连接并在 Windows 隐私设置中允许访问。");
+        setMessage("无法开始录音。请检查麦克风连接并在 系统隐私设置中允许访问。");
       }
     }
   }

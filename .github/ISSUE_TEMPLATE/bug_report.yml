@@ -9,7 +9,7 @@ body:
     id: environment
     attributes:
       label: 版本和运行环境
-      placeholder: 拼练 1.0.2，Windows 11 x64，桌面安装版，从旧版升级
+      placeholder: 拼练 1.1.0，macOS 15 Apple Silicon 或 Windows 11 x64，桌面安装版，从旧版升级
     validations:
       required: true
   - type: textarea

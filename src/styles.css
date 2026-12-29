@@ -1,4 +1,4 @@
-:root { font-family: "DM Sans", "Noto Sans SC", "Microsoft YaHei UI", sans-serif; color: #20252d; background: #f5f6f8; font-synthesis: none; text-rendering: optimizeLegibility; font-optical-sizing: auto; font-weight: 400; --ink: #20252d; --muted: #858b96; --line: #eaecf0; --violet: #7061d8; --violet-deep: #5346bb; --green: #5da88b; }
+:root { font-family: "DM Sans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", sans-serif; color: #20252d; background: #f5f6f8; font-synthesis: none; text-rendering: optimizeLegibility; font-optical-sizing: auto; font-weight: 400; --ink: #20252d; --muted: #858b96; --line: #eaecf0; --violet: #7061d8; --violet-deep: #5346bb; --green: #5da88b; }
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 920px; min-height: 100vh; }
 button, input, textarea { font: inherit; }

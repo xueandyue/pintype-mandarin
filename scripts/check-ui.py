@@ -1,4 +1,5 @@
-"""Run after npm run build. Requires Python Playwright and Google Chrome."""
+"""Run after npm run build. Requires Python Playwright and Chrome, Edge or WebKit."""
+import os
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright, expect
@@ -14,7 +15,8 @@ def serve(route):
         route.abort()
 
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(channel='chrome', headless=True)
+    engine = os.getenv('PINTYPE_TEST_BROWSER', 'chrome')
+    browser = pw.webkit.launch(headless=True) if engine == 'webkit' else pw.chromium.launch(channel=engine, headless=True)
     context = browser.new_context(viewport={'width': 980, 'height': 700})
     page = context.new_page()
     page.set_default_timeout(5000)
@@ -35,6 +37,94 @@ with sync_playwright() as pw:
         expect(page.locator('.page-wrap')).not_to_be_empty()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), link.inner_text()
     print('18 navigation entries OK')
+    # Exercise the production decoder. Only the native file boundary is mocked.
+    media = browser.new_page()
+    media.route('**/*', serve)
+    media.goto('https://pintype.test/')
+    media.locator('[aria-label="听音与跟读"]').click()
+    media.get_by_role('button', name='录音管理').click()
+    media.evaluate("""() => {
+        window.isTauri = true;
+        window.saved = [];
+        window.__TAURI_INTERNALS__ = {invoke: async (cmd,args) => {
+            if(cmd === 'list_pronunciations') return {};
+            if(cmd !== 'save_pronunciation') throw Error(cmd);
+            saved.push(args.extension);
+        }};
+    }""")
+    upload = media.locator('.ear-file input').first
+    notice = media.locator('.ear-notice')
+    fixtures = Path(__file__).resolve().parent / 'fixtures'
+    upload.set_input_files(fixtures / 'silence.wav')
+    expect(notice).to_contain_text('已保存')
+    assert media.evaluate('saved') == ['wav']
+    # A decodable file with the wrong extension must not reach the native writer.
+    for actual, claimed in [('ogg','wav'), ('wav','mp3'), ('mp3','wav')]:
+        upload.set_input_files({'name':'renamed.'+claimed,'mimeType':'audio/'+claimed,
+                                'buffer':(fixtures / ('silence.'+actual)).read_bytes()})
+        expect(notice).to_contain_text(f'文件内容是 {actual.upper()}，与扩展名 .{claimed} 不符')
+        assert media.evaluate('saved') == ['wav']
+    upload.set_input_files(fixtures / 'silence.mp3')
+    media.wait_for_function("saved.length === 2")
+    assert media.evaluate('saved') == ['wav', 'mp3']
+    opus = media.evaluate("""!!new Audio().canPlayType('audio/ogg; codecs="opus"')""")
+    if opus:
+        assert '.ogg' in upload.get_attribute('accept')
+        upload.set_input_files(fixtures / 'silence.ogg')
+        media.wait_for_function("saved.length === 3")
+        assert media.evaluate('saved') == ['wav', 'mp3', 'ogg']
+    upload.set_input_files({'name':'broken.wav','mimeType':'audio/wav','buffer':b'bad'})
+    expect(notice).to_contain_text('原录音保留')
+    assert media.evaluate('saved.length') == (3 if opus else 2)
+    media.add_init_script("""const original = HTMLMediaElement.prototype.canPlayType;
+        HTMLMediaElement.prototype.canPlayType = function(type) {
+            return type.startsWith('audio/ogg') ? '' : original.call(this,type);
+        };""")
+    media.reload()
+    media.locator('[aria-label="听音与跟读"]').click()
+    media.get_by_role('button', name='录音管理').click()
+    assert '.ogg' not in upload.get_attribute('accept')
+    # Restored files remain manageable, even when the device cannot play any of them.
+    keys = media.locator('.ear-row div[title]').evaluate_all("nodes => nodes.slice(0,2).map(n => n.title)")
+    assert len(keys) == 2
+    media.evaluate("""keys => {
+        window.isTauri = true;
+        window.inventory = Object.fromEntries(keys.map(k=>[k,{extension:'ogg',personal:true}]));
+        window.__TAURI_INTERNALS__ = {invoke: async cmd => {
+            if (cmd === 'list_pronunciations') return {...inventory};
+            throw Error(cmd);
+        }};
+    }""", keys)
+    rescan = media.get_by_role('button', name='重新扫描')
+    back = media.get_by_role('button', name='返回听力训练')
+    rescan.click()
+    expect(media.get_by_text('个人 · OGG（本机不支持）')).to_have_count(2)
+    expect(media.get_by_role('button', name='移除', exact=True)).to_have_count(2)
+    back.click()
+    coverage = media.locator('.ear-box .soft-label')
+    start = media.get_by_text('开始听音')
+    expect(coverage).to_contain_text('已有录音 2 · 本机可用 0 /')
+    expect(start).to_be_enabled()
+    media.get_by_label('只用本地录音').check()
+    expect(start).to_be_disabled()
+    expect(media.get_by_text('这一级没有可用录音', exact=False)).to_be_visible()
+    media.get_by_role('button', name='录音管理').click()
+    media.evaluate("key => { inventory[key] = {extension:'wav',personal:true,format_ok:false}; }", keys[0])
+    rescan.click()
+    expect(media.get_by_text('个人 · WAV（格式异常）')).to_be_visible()
+    back.click()
+    expect(start).to_be_disabled()
+    expect(coverage).to_contain_text('已有录音 2 · 本机可用 0 /')
+    media.get_by_role('button', name='录音管理').click()
+    media.evaluate("key => { inventory[key].format_ok = true; }", keys[0])
+    rescan.click()
+    expect(media.get_by_text('个人 · WAV', exact=True)).to_be_visible()
+    back.click()
+    expect(coverage).to_contain_text('已有录音 2 · 本机可用 1 /')
+    expect(start).to_have_text('开始听音 · 1 题 →')
+    expect(start).to_be_enabled()
+    media.close()
+    print('Recording imports, invalid data and unsupported OGG filtering OK. Opus decoded:', opus)
     # Exercise the reported article in its own temporary profile.
     check = browser.new_page()
     check.set_default_timeout(5000)
@@ -530,7 +620,15 @@ with sync_playwright() as pw:
     expect(body).to_have_value("")
     button("恢复其他窗口留下的草稿").click()
     expect(page.get_by_text("暂无可恢复的草稿",exact=False)).to_be_visible()
+    other_slot = other.evaluate('sessionStorage.getItem("pintype.article.slot")')
+    assert other_slot
     other.close()
+    page.bring_to_front()
+    # Closing the page and releasing its Web Lock are asynchronous.
+    page.wait_for_function(
+        "async key => !(await navigator.locks.query()).held.some(lock => lock.name === key)",
+        arg=other_slot,
+    )
     button("恢复其他窗口留下的草稿").click()
     expect(body).to_have_value("第二份未保存的草稿。")
     card.get_by_role("button",name="删除").click()

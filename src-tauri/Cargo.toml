@@ -1,6 +1,6 @@
 [package]
 name = "pintype"
-version = "1.0.2"
+version = "1.1.0"
 description = "PinType 拼练：离线拼音打字训练"
 authors = ["PinType"]
 license = "MIT"
@@ -26,3 +26,8 @@ sha2 = "0.10"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_UI_Controls_Dialogs"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSString", "NSURL"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSOpenPanel", "NSSavePanel", "NSPanel", "NSResponder", "NSWindow"] }

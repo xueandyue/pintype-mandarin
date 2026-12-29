@@ -1357,14 +1357,50 @@ fn valid_audio_key(key: &str) -> bool {
         key.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
+// Read only the header and the first packet or frame, even when scanning
+// restored files with large ID3 tags. The WebView checks actual decodability.
+fn recording_extension(mut input: impl std::io::Read + std::io::Seek) -> Option<&'static str> {
+    use std::io::SeekFrom;
+    let mut header = [0u8; 12];
+    input.read_exact(&mut header).ok()?;
+    if (&header[..4] == b"RIFF" || &header[..4] == b"RF64") && &header[8..] == b"WAVE" {
+        return Some("wav");
+    }
+    if header.starts_with(b"OggS") && header[4] == 0 {
+        input.seek(SeekFrom::Start(26)).ok()?;
+        let mut segments = [0];
+        input.read_exact(&mut segments).ok()?;
+        if segments[0] == 0 { return None; }
+        input.seek(SeekFrom::Current(i64::from(segments[0]))).ok()?;
+        let mut packet = [0; 8];
+        input.read_exact(&mut packet).ok()?;
+        return (packet == *b"OpusHead" || packet.starts_with(b"\x01vorbis")).then_some("ogg");
+    }
+    if header.starts_with(b"ID3") {
+        if !(2..=4).contains(&header[3]) || header[6..10].iter().any(|b| *b > 127) {
+            return None;
+        }
+        let size = header[6..10].iter().fold(0u64, |n, b| n * 128 + u64::from(*b));
+        let footer = if header[3] == 4 && header[5] & 16 != 0 { 10 } else { 0 };
+        input.seek(SeekFrom::Start(10 + size + footer)).ok()?;
+        input.read_exact(&mut header[..4]).ok()?;
+    }
+    // MPEG sync, Layer III, non-reserved version, bit rate and sample rate.
+    let flags = header[1];
+    let rate = header[2];
+    (header[0] == 0xff && flags & 0xe6 == 0xe2 && flags & 0x18 != 8
+        && rate & 0xf0 != 0xf0 && rate & 12 != 12).then_some("mp3")
+}
+
 #[derive(Serialize)]
 pub struct AudioEntry {
     extension: String,
     personal: bool,
+    format_ok: bool,
 }
 
 fn inventory(dirs: &[PathBuf]) -> Result<HashMap<String, AudioEntry>, String> {
-    let mut result = HashMap::new();
+    let mut result: HashMap<String, AudioEntry> = HashMap::new();
     for (index, dir) in dirs.iter().enumerate() {
         let files = match fs::read_dir(dir) {
             Ok(files) => files,
@@ -1376,19 +1412,23 @@ fn inventory(dirs: &[PathBuf]) -> Result<HashMap<String, AudioEntry>, String> {
             let Some(key) = path.file_stem().and_then(|s| s.to_str()) else { continue };
             let extension = path.extension().and_then(|s| s.to_str()).unwrap_or("").to_ascii_lowercase();
             if !valid_audio_key(key) || !path.is_file() || !AUDIO_FORMATS.contains(&extension.as_str()) { continue; }
-            let entry = result.entry(key.to_ascii_lowercase()).or_insert_with(|| AudioEntry {
-                extension: extension.clone(), personal: index == 0,
-            });
-            if entry.personal == (index == 0) && AUDIO_FORMATS.iter().position(|e| *e == extension) <
-                AUDIO_FORMATS.iter().position(|e| *e == entry.extension) {
-                entry.extension = extension;
+            let key = key.to_ascii_lowercase();
+            if let Some(entry) = result.get(&key) {
+                if entry.personal != (index == 0) || AUDIO_FORMATS.iter().position(|e| *e == entry.extension)
+                    <= AUDIO_FORMATS.iter().position(|e| *e == extension) {
+                    continue;
+                }
             }
+            let format_ok = fs::File::open(&path).ok().and_then(recording_extension)
+                == Some(extension.as_str());
+            result.insert(key, AudioEntry { extension, personal: index == 0, format_ok });
         }
     }
     Ok(result)
 }
 
-#[tauri::command]
+// Scanning also reads each selected file header; keep disk I/O off the UI thread.
+#[tauri::command(async)]
 pub fn list_pronunciations(db: State<'_, Database>) -> Result<HashMap<String, AudioEntry>, String> {
     inventory(&db.audio_dirs)
 }
@@ -1426,6 +1466,9 @@ fn store_audio(dir: &std::path::Path, key: &str, extension: &str, bytes: &[u8]) 
     if !AUDIO_FORMATS.contains(&extension) || bytes.is_empty() || bytes.len() > 5 * 1024 * 1024 {
         return Err("请选择不超过 5 MB 的 WAV、MP3 或 OGG 录音".into());
     }
+    if recording_extension(std::io::Cursor::new(bytes)) != Some(extension) {
+        return Err("录音格式无法识别或与扩展名不符，原录音已保留。".into());
+    }
     fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let temp = dir.join(format!("{key}.{}.tmp", std::process::id()));
     if let Err(e) = fs::write(&temp, bytes).and_then(|_| fs::rename(&temp, dir.join(format!("{key}.{extension}")))) {
@@ -1446,17 +1489,48 @@ pub fn save_pronunciation(term_id: String, extension: String, bytes_base64: Stri
 #[cfg(test)]
 mod audio_tests {
     use super::*;
+    const WAV: &[u8] = include_bytes!("../../scripts/fixtures/silence.wav");
+    const MP3: &[u8] = include_bytes!("../../scripts/fixtures/silence.mp3");
+    const OGG: &[u8] = include_bytes!("../../scripts/fixtures/silence.ogg");
+
+    #[test]
+    fn mismatched_recordings_never_replace_an_existing_file() {
+        let dir = std::env::temp_dir().join(format!("pintype-formats-{}-{}", std::process::id(), Local::now().timestamp_micros()));
+        let key = "test";
+        store_audio(&dir, key, "wav", WAV).unwrap();
+        for (ext, data) in [("wav", OGG), ("wav", MP3), ("ogg", WAV), ("ogg", MP3),
+                            ("mp3", WAV), ("mp3", OGG), ("mp3", &MP3[..14]), ("wav", b"bad".as_slice())] {
+            assert!(store_audio(&dir, key, ext, data).is_err());
+            assert_eq!(fs::read(dir.join("test.wav")).unwrap(), WAV);
+            assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+        }
+        for data in [MP3, &MP3[14..]] {
+            store_audio(&dir, key, "mp3", data).unwrap();
+            assert!(inventory(std::slice::from_ref(&dir)).unwrap()[key].format_ok);
+        }
+        // Previously restored files stay visible and untouched even if mislabeled.
+        fs::write(dir.join("test.wav"), OGG).unwrap();
+        let list = inventory(std::slice::from_ref(&dir)).unwrap();
+        assert_eq!(list[key].extension, "wav");
+        assert!(!list[key].format_ok);
+        assert_eq!(fs::read(dir.join("test.wav")).unwrap(), OGG);
+        clear_personal_audio(&dir, key, None).unwrap();
+        fs::remove_dir(dir).unwrap();
+    }
+
     #[test]
     fn personal_audio_overrides_packaged_and_can_be_removed() {
         let dir = std::env::temp_dir().join(format!("pintype-audio-{}-{}", std::process::id(), Local::now().timestamp_micros()));
         let dirs = [dir.join("mine"), dir.join("packaged")];
         let key = "word-6df1-shen1";
-        store_audio(&dirs[1], key, "wav", &[1]).unwrap();
+        store_audio(&dirs[1], key, "wav", WAV).unwrap();
         assert!(!inventory(&dirs).unwrap()[key].personal);
-        store_audio(&dirs[0], key, "wav", &[2]).unwrap();
-        store_audio(&dirs[0], key, "wav", &[3]).unwrap();
-        assert_eq!(fs::read(dirs[0].join(format!("{key}.wav"))).unwrap(), vec![3]);
-        store_audio(&dirs[0], key, "ogg", &[4]).unwrap();
+        store_audio(&dirs[0], key, "wav", WAV).unwrap();
+        let mut replacement = WAV.to_vec();
+        *replacement.last_mut().unwrap() = 3;
+        store_audio(&dirs[0], key, "wav", &replacement).unwrap();
+        assert_eq!(fs::read(dirs[0].join(format!("{key}.wav"))).unwrap(), replacement);
+        store_audio(&dirs[0], key, "ogg", OGG).unwrap();
         assert!(inventory(&dirs).unwrap()[key].personal);
         assert_eq!(inventory(&dirs).unwrap()[key].extension, "ogg");
         assert!(!dirs[0].join(format!("{key}.wav")).exists());

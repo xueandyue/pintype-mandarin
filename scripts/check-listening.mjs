@@ -7,6 +7,47 @@ const server = await createServer({
   optimizeDeps:{noDiscovery:true}
 });
 try {
+  const {localMandarinVoice} = await server.ssrLoadModule("/src/audio.ts");
+  const voice = (lang, localService=true) => ({lang,localService,voiceURI:lang});
+  assert.equal(localMandarinVoice([voice("zh-CN",false),voice("zh-HK")]),undefined);
+  assert.equal(localMandarinVoice([voice("zh-TW"),voice("zh_Hans_CN")]).lang,"zh_Hans_CN");
+  assert.equal(localMandarinVoice([voice("zh-TW")]), undefined);
+  assert.equal(localMandarinVoice([voice("zh-TW")],"zh-TW").lang,"zh-TW");
+  assert.equal(localMandarinVoice([voice("zh-TW",false)],"zh-TW"),undefined);
+  assert.equal(localMandarinVoice([voice("zh-TW"),voice("cmn")],"zh-TW").lang,"cmn");
+  assert.equal(localMandarinVoice([voice("zh-HK")],"zh-HK"),undefined);
+  const {playPronunciation,stopPronunciation} = await server.ssrLoadModule("/src/audio.ts");
+  const sample = {id:"test",text:"好",pinyin:"hao3"};
+  let spoken=0, outcome;
+  globalThis.isTauri=true;
+  globalThis.window={
+    setTimeout, __TAURI_INTERNALS__:{invoke:async()=>"/test.ogg",convertFileSrc:path=>path},
+    speechSynthesis:{getVoices:()=>[voice("zh-CN")],cancel(){},speak(u){spoken++;u.onend();}}
+  };
+  globalThis.SpeechSynthesisUtterance=class {};
+  globalThis.Audio=class {
+    pause(){}
+    async play(){
+      if(outcome==="cancel") return stopPronunciation();
+      if(outcome==="ok") return this.onended();
+      if(typeof outcome==="number"){this.error={code:outcome};return this.onerror();}
+      throw new DOMException("test",outcome);
+    }
+  };
+  try {
+    for(outcome of [3,4,"NotSupportedError"]){
+      assert.match(await playPronunciation(sample),/合成语音/);
+      await assert.rejects(playPronunciation({...sample,onlyRecorded:true}),/无法解码/);
+    }
+    outcome="ok";
+    assert.equal(await playPronunciation(sample),"本地录音");
+    outcome="cancel";
+    await assert.rejects(playPronunciation(sample),/取消/);
+    for(outcome of [2,"NotAllowedError"]) await assert.rejects(playPronunciation(sample),/无法播放/);
+    assert.equal(spoken,3);
+  } finally {
+    for(const key of ["isTauri","window","SpeechSynthesisUtterance","Audio"]) delete globalThis[key];
+  }
   const load=name=>server.ssrLoadModule("/src/"+name+".ts");
   const {stages,earDeck,weeklyListening}=await load("listening");
   const {analyzePinyin,validateReading}=await load("pinyin");

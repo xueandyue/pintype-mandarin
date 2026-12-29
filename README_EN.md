@@ -1,6 +1,6 @@
 # PinType · 拼练
 
-Offline Mandarin Pinyin typing practice for Windows 10/11 x64. The interface is in Simplified Chinese. No account is required.
+Offline Mandarin Pinyin typing practice for Windows 10/11 x64. Version 1.1.0 adds [macOS builds](docs/MACOS.md) for Apple Silicon and Intel, pending hardware validation. The interface is in Simplified Chinese. No account is required.
 
 [中文说明](README.md) · [License](LICENSE) · [Data sources](docs/DATA_SOURCES.md) · [Privacy](PRIVACY.md)
 

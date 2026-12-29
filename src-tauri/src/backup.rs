@@ -436,8 +436,48 @@ fn choose(window:&tauri::Window,save:bool,ext:&str)->Res<Option<PathBuf>>{
     let end=buf.iter().position(|v|*v==0).ok_or("路径过长")?;
     Ok(Some(std::ffi::OsString::from_wide(&buf[..end]).into()))
 }
-#[cfg(not(windows))]
-fn choose(_: &tauri::Window,_:bool,_:&str)->Res<Option<PathBuf>>{Err("文件选择仅支持 Windows".into())}
+
+#[cfg(target_os = "macos")]
+fn choose(_: &tauri::Window, save: bool, ext: &str) -> Res<Option<PathBuf>> {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSModalResponseCancel, NSModalResponseOK, NSOpenPanel, NSSavePanel};
+    use objc2_foundation::{NSArray, NSString};
+
+    // Synchronous Tauri commands run on the UI thread. AppKit requires it.
+    let main = MainThreadMarker::new().ok_or("请在应用主线程打开文件选择窗口")?;
+    let show = |panel: &NSSavePanel| -> Res<Option<PathBuf>> {
+        let suffix = NSString::from_str(ext);
+        // Custom backup files have no registered system type.
+        #[allow(deprecated)]
+        panel.setAllowedFileTypes(Some(&NSArray::from_slice(&[&*suffix])));
+        let response = panel.runModal();
+        if response == NSModalResponseCancel {
+            return Ok(None);
+        }
+        if response != NSModalResponseOK {
+            return Err(format!("文件选择窗口异常关闭 ({response})"));
+        }
+        panel.URL().and_then(|url| url.to_file_path()).map(Some)
+            .ok_or_else(|| "无法读取选中的本地文件路径".into())
+    };
+    if save {
+        let panel = NSSavePanel::savePanel(main);
+        let name = format!("PinType-{}.{ext}", Local::now().format("%Y%m%d-%H%M%S"));
+        panel.setNameFieldStringValue(&NSString::from_str(&name));
+        show(&panel)
+    } else {
+        let panel = NSOpenPanel::openPanel(main);
+        panel.setAllowsMultipleSelection(false);
+        panel.setCanChooseDirectories(false);
+        panel.setCanChooseFiles(true);
+        show(&panel)
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn choose(_: &tauri::Window, _: bool, _: &str) -> Res<Option<PathBuf>> {
+    Err("当前平台尚未支持文件选择".into())
+}
 
 #[tauri::command]
 pub fn import_backup(window:tauri::Window,db:State<'_,Database>)->Res<Option<Summary>>{
@@ -581,7 +621,10 @@ mod tests {
         let db=Database::open(root.clone(),None).unwrap();
         let dir=&db.audio_dirs[0];
         fs::create_dir_all(dir).unwrap();
-        fs::write(dir.join("sample.wav"),b"old").unwrap();
+        let wav = include_bytes!("../../scripts/fixtures/silence.wav");
+        let ogg = include_bytes!("../../scripts/fixtures/silence.ogg");
+        fs::write(dir.join("sample.wav"), wav).unwrap();
+        fs::write(dir.join("sample.ogg"), ogg).unwrap();
         let mut prefs=Settings::new();prefs.insert("pintype.plain".into(),"yes".into());
         let damaged_key="pintype.arcade.damaged.test";
         let damaged=json!({"key":"pintype.arcade.event.partial","raw":"{"}).to_string();
@@ -619,7 +662,20 @@ mod tests {
             first
         };
         fs::write(dir.join("sample.wav"),b"current").unwrap();
+        fs::remove_file(dir.join("sample.ogg")).unwrap();
         assert!(restore(&db,&first.name,"bad",Settings::new(),false).is_err());
+        // Exchange only synthetic test data between CI runners.
+        if let Some(out) = std::env::var_os("PINTYPE_TEST_EXPORT") {
+            fs::copy(path_for(&db, &first.name).unwrap(), out).unwrap();
+        }
+        let first = if let Some(input) = std::env::var_os("PINTYPE_TEST_IMPORT") {
+            let bytes = read_bytes(&PathBuf::from(input)).unwrap();
+            let archive = decode(&bytes).unwrap();
+            let name = save_copy(&db, "import", &bytes).unwrap();
+            summary(name, &archive, &bytes)
+        } else {
+            first
+        };
         let result=restore(&db,&first.name,&first.hash,Settings::new(),false).unwrap();
         assert_eq!(result.settings["pintype.plain"],"yes");
         assert_eq!(result.settings[damaged_key],damaged);
@@ -628,7 +684,8 @@ mod tests {
         let s=read_snapshot(&lock(&db).unwrap()).unwrap();
         assert_eq!(s.progress[0].progress_version,7);
         assert_eq!((s.words.len(),s.favorites.len(),s.articles.len(),s.progress.len(),s.total_count,s.flights.len()),(1,1,1,1,1,1));
-        assert_eq!(fs::read(dir.join("sample.wav")).unwrap(),b"old");
+        assert_eq!(fs::read(dir.join("sample.wav")).unwrap(), wav.as_slice());
+        assert_eq!(fs::read(dir.join("sample.ogg")).unwrap(), ogg.as_slice());
         let b=read_bytes(&path_for(&db,&result.safety).unwrap()).unwrap();
         assert!(decode(&b[..b.len()-5]).is_err());
         assert!(decode(&[b.as_slice(),b"extra"].concat()).is_err());
@@ -636,6 +693,7 @@ mod tests {
         restore(&db,&result.safety,&hash,Settings::new(),false).unwrap();
         assert_eq!(read_snapshot(&lock(&db).unwrap()).unwrap().total_count,0);
         assert_eq!(fs::read(dir.join("sample.wav")).unwrap(),b"current");
+        assert!(!dir.join("sample.ogg").exists());
         drop(db);fs::remove_dir_all(root).unwrap();
     }
 }
