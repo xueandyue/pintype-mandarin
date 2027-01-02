@@ -1,6 +1,6 @@
 [package]
 name = "pintype"
-version = "1.1.0"
+version = "1.2.0"
 description = "PinType 拼练：离线拼音打字训练"
 authors = ["PinType"]
 license = "MIT"

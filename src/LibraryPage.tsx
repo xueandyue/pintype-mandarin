@@ -1,3 +1,4 @@
+import {usePracticeLimit,usePreferences} from "./preferences";
 import {useContext,useMemo,useState} from "react";
 import {invoke,isTauri} from "@tauri-apps/api/core";
 import {Collection,Star} from "./Favorites";
@@ -25,7 +26,7 @@ export function LibraryPage({onStart}:{onStart:(items:TrainingItem[],limit:numbe
   const [replace,setReplace]=useState(false);
   const [preview,setPreview]=useState("");
   const [onlyErrors,setOnlyErrors]=useState(false);
-  const [limit,setLimit]=useState(10);
+  const [limit,setLimit]=usePracticeLimit(usePreferences().count);
   const [reading,setReading]=useState(false);
   const starred=view==="收藏";
   const items=useMemo(()=>{

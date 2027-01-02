@@ -3,11 +3,13 @@ import { contextualTokens, readingBank, reviewContext } from "./articles";
 import { analyzePinyin, canonicalPinyin, readingUnits, validateReading } from "./pinyin";
 import type { Article, Attempt, AttemptInput, FlowError, FlowRun, TrainingItem } from "./types";
 
-export type Glyph = { text: string; pinyin: string; context: string; review?:string; after: string };
+export type Glyph = { text: string; pinyin: string; context: string; sentence: string; sentenceId: number; review?:string; after: string };
 
 export const marked = (py: string) => convert(py.replace(/5\b/g, "").replaceAll("v","ü"), {format:"numToSymbol"});
 export function glyphs(article: Article) {
   const cells: Glyph[] = [];
+  let sentenceId = 0;
+  let previousEnd = 0;
   for (const token of contextualTokens(article)) {
     const problem = validateReading(token.text, token.pinyin);
     if (problem) throw new Error("请先校对「" + token.text + "」的拼音。" + problem);
@@ -17,11 +19,14 @@ export function glyphs(article: Article) {
     const end = token.end ?? token.text.length;
     const after = sentence.slice(end).match(/^[，。！？、；：,.!?…]+/u)?.[0] ?? "";
     let start = token.start ?? 0;
+    // Offsets restart even when consecutive sentences have identical text.
+    if (start < previousEnd || cells[cells.length - 1]?.sentence !== sentence) sentenceId++;
+    previousEnd = end;
     chars.forEach((text, i) => {
       // Retain a small window even for unpunctuated imports.
       const context = [...sentence.slice(Math.max(0,start-18),start+text.length+18)].filter(c=>c.length>1 || !/[\uD800-\uDFFF]/.test(c)).join("").trim();
       const review=sentence.indexOf(text)!==sentence.lastIndexOf(text) ? reviewContext(sentence,start,text) : context;
-      cells.push({ text, pinyin: sounds[i], context, review, after: i===chars.length-1 ? after : "" });
+      cells.push({ text, pinyin: sounds[i], context, sentence, sentenceId, review, after: i===chars.length-1 ? after : "" });
       start += text.length;
     });
   }

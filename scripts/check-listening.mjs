@@ -16,15 +16,15 @@ try {
   assert.equal(localMandarinVoice([voice("zh-TW",false)],"zh-TW"),undefined);
   assert.equal(localMandarinVoice([voice("zh-TW"),voice("cmn")],"zh-TW").lang,"cmn");
   assert.equal(localMandarinVoice([voice("zh-HK")],"zh-HK"),undefined);
-  const {playPronunciation,stopPronunciation} = await server.ssrLoadModule("/src/audio.ts");
+  const {playPronunciation,stopPronunciation,stopAutomaticPronunciation} = await server.ssrLoadModule("/src/audio.ts");
   const sample = {id:"test",text:"好",pinyin:"hao3"};
   let spoken=0, outcome;
   globalThis.isTauri=true;
   globalThis.window={
-    setTimeout, __TAURI_INTERNALS__:{invoke:async()=>"/test.ogg",convertFileSrc:path=>path},
+    setTimeout, clearTimeout, __TAURI_INTERNALS__:{invoke:async()=>"/test.ogg",convertFileSrc:path=>path},
     speechSynthesis:{getVoices:()=>[voice("zh-CN")],cancel(){},speak(u){spoken++;u.onend();}}
   };
-  globalThis.SpeechSynthesisUtterance=class {};
+  globalThis.SpeechSynthesisUtterance=class { constructor(text){this.text=text;} };
   globalThis.Audio=class {
     pause(){}
     async play(){
@@ -45,8 +45,105 @@ try {
     await assert.rejects(playPronunciation(sample),/取消/);
     for(outcome of [2,"NotAllowedError"]) await assert.rejects(playPronunciation(sample),/无法播放/);
     assert.equal(spoken,3);
+    const {parsePreferences,preferences,settingsKey,setMode}=await server.ssrLoadModule("/src/preferences.ts");
+    const fallback=parsePreferences("{");
+    assert.equal(fallback.modes.daily,true);
+    assert.equal(fallback.modes.flow,false);
+    assert.deepEqual(parsePreferences('{"speed":-1,"volume":101,"count":null,"modes":{"rain":1}}'),fallback);
+    const storage = new Map([[settingsKey, JSON.stringify({source:"system",speed:1.5,volume:35,repeats:2})],
+      ["pintype.earAuto","no"],["pintype.plain","yes"]]);
+    globalThis.localStorage={getItem:k=>storage.get(k)??null};
+    assert.equal(preferences().modes.listening,false);
+    assert.equal(preferences().plain,true);
+    const cues=[];
+    window.speechSynthesis.speak=u=>{cues.push([u.rate,u.volume]);u.onend()};
+    await playPronunciation(sample);
+    assert.deepEqual(cues,[[1.29,0.35],[1.29,0.35]]);
+    window.speechSynthesis.speak=u=>{u.onend();setTimeout(stopPronunciation,5)};
+    await assert.rejects(playPronunciation(sample),/取消/);
+    // A storage event can arrive in the silent interval between repeats.
+    let plays=0;
+    window.speechSynthesis.speak=u=>{
+      plays++;
+      u.onend();
+      if(plays<=2) setTimeout(stopAutomaticPronunciation,5);
+    };
+    await assert.rejects(playPronunciation(sample,1,{automatic:true}),/取消/);
+    assert.equal(plays,1);
+    await playPronunciation(sample);
+    assert.equal(plays,3);
+    // Mute in another window between repetitions, before its storage event arrives.
+    window.speechSynthesis.speak=u=>{
+      plays++;
+      u.onend();
+      storage.set(settingsKey,'{"volume":0}');
+    };
+    await assert.rejects(playPronunciation(sample,1,{automatic:true}),/音量为零/);
+    assert.equal(plays,4);
+    storage.set(settingsKey,'{"auto":false,"modes":{"words":false}}');
+    globalThis.localStorage.setItem=(k,v)=>storage.set(k,v);
+    window.dispatchEvent=()=>true;
+    assert.equal(setMode("words",true),true);
+    assert.equal(preferences().modes.words,true);
+    assert.equal(preferences().auto,false);
+    storage.set(settingsKey,'{"volume":0}');
+    await assert.rejects(playPronunciation(sample),/音量/);
+
+    // Advance a virtual recording to whichever comes first, playback end or timeout.
+    storage.set(settingsKey,'{"speed":0.5}');
+    const timers=new Set();
+    window.setTimeout=(fire,ms)=>{
+      if(ms===80 || ms===350) return queueMicrotask(fire);
+      const timer={fire,ms};
+      timers.add(timer);
+      return timer;
+    };
+    window.clearTimeout=timer=>timers.delete(timer);
+    for(const [duration,speed] of [[55,1],[40,0.75],[60,0.75],[Infinity,0.75],[0,1]]){
+      globalThis.Audio=class {
+        pause(){}
+        async play(){
+          this.duration=duration;
+          if(duration) this.onloadedmetadata?.();
+          const [deadline]=[...timers].sort((a,b)=>a.ms-b.ms);
+          const endMs=(Number.isFinite(duration)?duration:60)*1000/this.playbackRate;
+          if(!duration || deadline.ms<=endMs) deadline.fire();
+          else this.onended();
+        }
+      };
+      const result=playPronunciation({...sample,onlyRecorded:true},speed);
+      if(duration) assert.equal(await result,"本地录音");
+      else await assert.rejects(result,/录音播放超时/);
+      assert.equal(timers.size,0);
+    }
+    // Model a slow voice without waiting minutes for an actual utterance.
+    const sentence="今天我去学校".repeat(30)+"。";
+    storage.set(settingsKey,'{"speed":0.5,"source":"system","repeats":2}');
+    const parts=[];
+    window.speechSynthesis.speak=u=>{
+      const [deadline]=timers;
+      parts.push(u.text);
+      const durationMs=Array.from(u.text).length*1000/(5*u.rate);
+      if(deadline.ms<=durationMs) deadline.fire();
+      else u.onend();
+    };
+    for(const speed of [1,0.75]){
+      parts.length=0;
+      await playPronunciation({...sample,sentence},speed);
+      assert.equal(parts.join(""),sentence.repeat(2));
+      assert.ok(parts.length>2);
+      assert.equal(timers.size,0);
+    }
+    parts.length=0;
+    window.speechSynthesis.speak=u=>{parts.push(u.text);u.onend();stopPronunciation();};
+    await assert.rejects(playPronunciation({...sample,sentence}),/取消/);
+    assert.equal(parts.length,1);
+    window.speechSynthesis.speak=()=>[...timers][0].fire();
+    await assert.rejects(playPronunciation({...sample,sentence}),/语音播放超时/);
+    assert.equal(timers.size,0);
+    console.log("长句慢速合成、整句重复、跨段取消和超时保护检查通过。");
   } finally {
-    for(const key of ["isTauri","window","SpeechSynthesisUtterance","Audio"]) delete globalThis[key];
+    for(const key of ["localStorage","isTauri","window","SpeechSynthesisUtterance","Audio"]) delete globalThis[key];
   }
   const load=name=>server.ssrLoadModule("/src/"+name+".ts");
   const {stages,earDeck,weeklyListening}=await load("listening");

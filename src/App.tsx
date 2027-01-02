@@ -1,3 +1,6 @@
+import { Settings } from "./Settings";
+import { stopPronunciation } from "./audio";
+import { usePreferences,updatePreferences } from "./preferences";
 import { version as appVersion } from "../package.json";
 import { wrongDeck } from "./outcomes";
 import { localDay } from "./reviewSchedule";
@@ -33,7 +36,7 @@ import type { Article, GameMode, PageKey, TrainingItem } from "./types";
 
 export type SessionMode = "sentence" | "daily" | "assessment" | "contrast" | "listening" | "pinyin" | "words" | "article" | "review" | GameMode;
 export type Session = {
-  id: number; plain: boolean; live: boolean; paper?: Paper; mode: SessionMode; title: string; items: TrainingItem[]; index: number; typed: string;
+  id: number; contrast?: boolean; plain: boolean; live: boolean; paper?: Paper; mode: SessionMode; title: string; items: TrainingItem[]; index: number; typed: string;
   questionAt: number; feedback: Analysis | null; seconds: number; duration: number; lives: number;
   bossHp: number; combo: number; maxCombo: number; score: number; earned: number; completed: number;
   correctCount: number; errors: { text: string; expected: string; typed: string; itemId?: string }[]; retrying: boolean; rematch: boolean;
@@ -54,10 +57,26 @@ const nav: { section: string; key: PageKey; icon: string; label: string }[] = [
   { section: "复盘", key: "stats", icon: "▥", label: "学习统计" },
   { section: "我的内容", key: "library", icon: "☆", label: "我的词库" },
   { section: "我的内容", key: "backup", icon: "⇅", label: "备份与恢复" },
+  { section: "我的内容", key: "settings", icon: "⚙", label: "设置" },
 ];
 
 export default function App() {
-  const [plain,setPlain]=useState(()=>localStorage.getItem("pintype.plain")==="yes");
+  const {plain,size,han,theme,motion,volume}=usePreferences();
+  // Each window owns its player. Mute also applies to manual replay and previews.
+  useEffect(()=>{
+    if(volume===0) stopPronunciation();
+  },[volume]);
+  useEffect(()=>{
+    const root=document.documentElement;
+    const media=window.matchMedia("(prefers-color-scheme: dark)");
+    const apply=()=>{root.dataset.theme=theme==="system"?(media.matches?"dark":"light"):theme;};
+    root.dataset.motion=motion?"on":"off";
+    root.style.setProperty("--font-scale",String(size/100));
+    root.style.setProperty("--han-scale",String(han/100));
+    apply();
+    media.addEventListener("change",apply);
+    return ()=>media.removeEventListener("change",apply);
+  },[size,han,theme,motion]);
   const [flowArticle,setFlowArticle] = useState<Article>();
   const [flowActive,setFlowActive] = useState(false);
   const [drill, setDrill] = useState(0);
@@ -75,6 +94,11 @@ export default function App() {
   const [collapsed, setCollapsed] = useState(false);
   const [dailyTarget, setDailyTarget] = useState(() => { const saved = Number(localStorage.getItem("pintype.dailyTarget")); return [5, 10, 20, 30].includes(saved) ? saved : 10; });
   const [toast, setToast] = useState("");
+  useEffect(()=>{
+    const fail=()=>setToast("设置未保存，请检查本机存储空间。");
+    window.addEventListener("pintype-settings-error",fail);
+    return ()=>window.removeEventListener("pintype-settings-error",fail);
+  },[]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -155,7 +179,7 @@ export default function App() {
     return true;
   };
   const openPage = (key: PageKey) => { if (!canLeave()) return; if (setup) void refresh().catch(() => setToast("统计刷新失败，请重新打开页面。")); setSession(null); setSetup(null); setPolyOnly(false); setFlowArticle(undefined); setPage(key); window.scrollTo(0,0); };
-  const startSession = (mode: SessionMode, title: string, items: TrainingItem[], options: { paper?: Paper; articleKey?: string; articleRevision?: number; progressVersion?: number; index?: number; duration?: number; topic?: string; limit?: number; fromGame?: boolean; rematch?: boolean } = {}) => {
+  const startSession = (mode: SessionMode, title: string, items: TrainingItem[], options: { contrast?: boolean; paper?: Paper; articleKey?: string; articleRevision?: number; progressVersion?: number; index?: number; duration?: number; topic?: string; limit?: number; fromGame?: boolean; rematch?: boolean } = {}) => {
     if (!options.fromGame && !canLeave()) return;
     let deck = items.filter((item) => item.pinyin.trim());
     if (mode === "boss") {
@@ -167,8 +191,8 @@ export default function App() {
     if (!deck.length) { setToast("这里还没有可练习的内容。"); return; }
     const index = Math.min(options.index ?? 0, deck.length - 1);
     setSetup(null);
-    const live=["words","article","sentence","pinyin"].includes(mode) && page!=="contrast" && options.topic!=="声调";
-    setSession({ id: ++nextId.current, plain:plain && live, live, paper: options.paper, mode, title, items: deck, index, typed: "", questionAt: Date.now(), feedback: null,
+    const live=["words","article","sentence","pinyin"].includes(mode) && !options.contrast && options.topic!=="声调";
+    setSession({ id: ++nextId.current, plain:plain && live, live, contrast:options.contrast, paper: options.paper, mode, title, items: deck, index, typed: "", questionAt: Date.now(), feedback: null,
       seconds: options.duration ?? 60, duration: options.duration ?? 60, lives: 3, bossHp: 100, combo: 0, maxCombo: 0, score: 0, earned: 0,
       completed: options.paper?.results.length ?? 0, correctCount: options.paper?.results.filter(Boolean).length ?? 0, errors: [], retrying: false, rematch: !!options.rematch || !!options.fromGame, done: false, pendingEnd: false, paused: false, articleKey: options.articleKey, articleRevision:options.articleRevision, progressVersion:options.progressVersion, topic: options.topic });
   };
@@ -194,9 +218,13 @@ export default function App() {
     else { setDrill(index); openPage("contrast"); }
   };
   const openGame = (mode: GameMode | 'endless') => { if (!canLeave()) return; if(setup) void refresh().catch(()=>setToast('成长记录刷新失败')); setSession(null); setFlowArticle(undefined); setSetup(mode); window.scrollTo(0,0); };
-  const startArticle = (article: Article, restart = false) => {
-    const articleKey=(plain?"plain:":"")+article.id;
+  const articleProgress = (id: number) => {
+    const articleKey=(plain?"plain:":"")+id;
     const progress = snapshot.progress.find((item) => item.article_key === articleKey);
+    return {articleKey,progress};
+  };
+  const startArticle = (article: Article, restart = false) => {
+    const {articleKey,progress}=articleProgress(article.id);
     const items = contextualTokens(article).map((token, index) => ({ ...token, id: `article-${article.id}-${index}` }));
     const position=articlePosition(article,progress);
     const index = !restart && position < items.length ? position : 0;
@@ -288,7 +316,12 @@ export default function App() {
     <main className="main-area"><header className="topbar"><div className="breadcrumb"><span>拼练</span><span>/</span><strong>{header}</strong></div><div className="top-actions"><span className="date-label">{new Date().toLocaleDateString("zh-CN", { month: "long", day: "numeric", weekday: "long" })}</span><span className="offline-label">● 离线运行</span></div></header>
       <div className="page-wrap">{loading ? <div className="loading-state">正在读取本地学习记录…</div> : loadError ? page==="backup" ? <BackupPage lock={libraryLock} emergency/> : <div className="empty-state panel" role="alert"><h2>暂时无法读取学习记录</h2><p>{loadError}</p><button className="primary-button" onClick={() => void initialize()}>重新读取</button> <button className="secondary-button" onClick={()=>openPage("backup")}>从备份恢复</button></div> : session ? <Practice key={`${session.id}-${session.index}`} session={session} saving={saving} onTrain={train} onSilent={continueWithoutAudio} onChoice={(answer)=>void submitAnswer(false,answer)} onChange={(typed) => setSession((current) => current ? { ...current, typed } : null)} onSubmit={() => void submitAnswer()} onSkip={() => void submitAnswer(true)} onSkipFree={skipFree} onRetry={() => setSession((current) => current ? { ...current, typed: "", feedback: null, questionAt: Date.now(), retrying: true } : null)} onAdvance={advance} onExit={() => { if (canLeave()) setSession(null); }} onPause={() => setSession((current) => current ? { ...current, paused: !current.paused, pausedAt: current.paused ? undefined : Date.now(), questionAt: current.paused ? current.questionAt + Date.now() - (current.pausedAt ?? Date.now()) : current.questionAt } : null)} onMistakes={() => startSession("review","本轮错题重练",wrongDeck(session.items,session.errors),{rematch:true})} onReplay={() => {
         if (["sprint", "survival", "boss"].includes(session.mode)) openGame(session.mode as GameMode);
-        else startSession(session.mode, session.title, session.items, { articleKey:session.articleKey,articleRevision:session.articleRevision,progressVersion:session.progressVersion,topic:session.topic,rematch:session.rematch || session.mode==="review" });
+        else if (session.articleKey) {
+          const {articleKey,progress}=articleProgress(Number(session.articleKey.replace(/^plain:/,"")));
+          // Keep the completed round's conflict check unless switching progress records.
+          const progressVersion=articleKey===session.articleKey ? session.progressVersion : progress?.progress_version??0;
+          startSession("article",session.title,session.items,{articleKey,articleRevision:session.articleRevision,progressVersion});
+        } else startSession(session.mode, session.title, session.items, { contrast:session.contrast,topic:session.topic,rematch:session.rematch || session.mode==="review" });
       }} /> : setup==="endless" ? <EndlessPage snapshot={snapshot} growth={rewards} onActive={setArcadeActive} onRefresh={refresh}
         onGrowth={()=>openPage("growth")}
         onReview={items=>{setPage("mistakes");startSession("review","云海远航 · 错词重练",items,{fromGame:true});window.scrollTo(0,0);}}/>
@@ -300,11 +333,12 @@ export default function App() {
           <div><strong>输入方式</strong><small>{plain?"只练声母和韵母，ü 可用 v。":"拼写和声调一起练，轻声用 0 或 5。"}{page==="pinyin" && " 声调专项始终要求声调。"}</small></div>
           <div className="segmented" role="group" aria-label="练习输入方式">
             {[false,true].map(v=><button key={String(v)} aria-pressed={plain===v} className={plain===v?"selected":""}
-              onClick={()=>{setPlain(v);localStorage.setItem("pintype.plain",v?"yes":"no");}}>
+              onClick={()=>{updatePreferences({plain:v});}}>
               {v?"无声调全拼":"带声调"} <code>{v?"zhongguo":"zhong1guo2"}</code></button>)}
           </div>
         </section>}
         {page==="growth" && <GrowthPage data={rewards} play={()=>openGame("endless")} navigate={openPage}/>}
+        {page === "settings" && <Settings/>}
         {page === "home" && <Home snapshot={snapshot} rewards={rewards} onEndless={()=>openGame("endless")} plan={plan} audio={planAudio} onAudio={(enabled)=>{setPlanAudio(enabled);localStorage.setItem("pintype.planAudio",enabled?"on":"off");}} dailyTarget={dailyTarget} onDailyTargetChange={(target) => { setDailyTarget(target); localStorage.setItem("pintype.dailyTarget", String(target)); }} onStart={() => startSession("daily",snapshot.today_count >= dailyTarget ? "专项加练" : "今日计划",plan)} onNavigate={openPage} onGame={openGame} />}
         {page === "flow" && <FlowPage plain={plain} snapshot={snapshot} initial={flowArticle} onLock={setFlowActive}
           onRefresh={refresh} onImport={()=>openPage("article")}
@@ -315,7 +349,7 @@ export default function App() {
             window.scrollTo(0,0);
           }}/>}
         {page === "assessment" && <AssessmentPage snapshot={snapshot} onStart={startPaper} onTrain={train}/>}
-        {page === "contrast" && <ContrastPage initial={drill} onStart={(items,title)=>startSession(items[0].choices?"contrast":"pinyin",title,items)}/>}
+        {page === "contrast" && <ContrastPage initial={drill} onStart={(items,title)=>startSession(items[0].choices?"contrast":"pinyin",title,items,{contrast:true})}/>}
         {page === "listening" && <ListeningPage attempts={snapshot.recent} onTrain={train} onStart={(items, limit, title) => startSession("listening", title, items, { limit })} />}
         {page === "pinyin" && <PinyinPage plain={plain} mistakes={snapshot.mistakes} onStart={(items, topic, limit) => { startSession("pinyin", topic ? "专项训练 · " + topic : "拼音训练", items, { limit, topic }); }} />}
         {page === "words" && <WordsPage plain={plain} initialPoly={polyOnly} words={snapshot.words} onStart={(items, limit, scope) => { startSession("words", scope === "custom" ? "我的生词" : scope === "polyphonic" ? "多音字训练" : scope === "neutral" ? "必读轻声" : "词语训练", items, { limit }); }} />}

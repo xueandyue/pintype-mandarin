@@ -1,3 +1,5 @@
+import {usePromptVoice} from "./usePromptVoice";
+import {updatePreferences, usePreferences} from "./preferences";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { NightRail, Stops } from "./NightRail";
 import { advanceTrip, answer, arrive, atStation, budget, depart, personalWords, resupply, resumeTrip, returning,
@@ -95,7 +97,7 @@ export function Survival({mistakes,onActive,onReview,onRefresh,onExit}:Props) {
   const [busy,setBusy]=useState(true);
   const [paused,setPaused]=useState(false);
   const [error,setError]=useState("");
-  const [sound,setSound]=useState(()=>localStorage.getItem("pintype.arcade.sound")==="true");
+  const {sound}=usePreferences();
   const audio=useRef<AudioContext | null>(null);
   function chime(notes:number[]) {
     if(!sound) return;
@@ -123,6 +125,7 @@ export function Survival({mistakes,onActive,onReview,onRefresh,onExit}:Props) {
   const retry=useRef<()=>void>(()=>{});
   const available=useMemo(()=>personalWords(mistakes).length,[mistakes]);
   const question=trip?.active && !trip.feedback && !atStation(trip);
+  const voiceNotice=usePromptVoice("survival",trip && question && !paused && !error ? target(trip) : undefined,trip?.turns);
   const now=()=>Math.round(clock.current.base+(clock.current.since ? performance.now()-clock.current.since : 0));
   const freeze=()=>{clock.current={base:now(),since:0};};
 
@@ -243,7 +246,8 @@ export function Survival({mistakes,onActive,onReview,onRefresh,onExit}:Props) {
       {trip.shield && <b>◇ 护盾</b>}{trip.double && <b>×2</b>}</div>
       <strong>{trip.score} 分　<small>连对 {trip.combo}</small></strong>
       <div><button className="rail-ghost" aria-pressed={sound} onClick={()=>{
-        localStorage.setItem("pintype.arcade.sound",String(!sound));setSound(!sound);input.current?.focus();
+        updatePreferences({sound:!sound});
+        input.current?.focus();
       }}>{sound?"音效开":"音效关"}</button>
       <button disabled={busy || paused} className="rail-ghost" onClick={pause}>暂停　Esc</button></div></div>
     <NightRail progress={trip.cursor}/>
@@ -282,7 +286,7 @@ export function Survival({mistakes,onActive,onReview,onRefresh,onExit}:Props) {
           <button className="rail-main" disabled={busy || !typed.trim()} type="submit">提交 ↵</button>
           <button type="button" className="rail-ghost" disabled={busy} onClick={()=>submit(false,true)}>跳过</button>
         </div>
-        <p className="rail-last" role="status">{typed ? "已输入 "+parts.length+" / "+item.pinyin.split(" ").length+" 个音节，按 Enter 提交" : trip.banner}</p>
+        <p className="rail-last" role="status">{typed ? "已输入 "+parts.length+" / "+item.pinyin.split(" ").length+" 个音节，按 Enter 提交" : trip.banner}{voiceNotice && " · "+voiceNotice}</p>
       </form>}
     </div>
   </section>;

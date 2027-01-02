@@ -1,7 +1,9 @@
+import {preferences,usePreferences,usePracticeLimit,setMode} from "./preferences";
+import {usePlaybackMessage} from "./usePromptVoice";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
 import { PageIntro } from "./Pages";
-import { localMandarinVoice, regionalVoice, selectRegionalVoice, audioKey, playPronunciation, stopPronunciation } from "./audio";
+import { localMandarinVoice, regionalVoice, selectRegionalVoice, audioKey, mutedMessage, playPronunciation, stopPronunciation } from "./audio";
 import { earDeck, stages, weeklyListening } from "./listening";
 import { plainLetters, spelling } from "./pinyin";
 import type { Attempt, TrainingItem } from "./types";
@@ -113,16 +115,16 @@ export function ListeningPage({attempts,onStart,onTrain}:Props) {
   });
   const [formats]=useState(recordingFormats);
   const [inventory,setInventory]=useState<Inventory>({});
-  const [limit,setLimit]=useState(()=>{
-    const value=Number(localStorage.getItem("pintype.earLimit"));
-    return [5,10,20].includes(value)?value:10;
-  });
   const [only,setOnly]=useState(()=>localStorage.getItem("pintype.earOnly")==="yes");
-  const [auto,setAuto]=useState(()=>localStorage.getItem("pintype.earAuto")==="yes");
+  const prefs=usePreferences();
+  const savedLimit=Number(localStorage.getItem("pintype.earLimit"));
+  const [limit,setLimit]=usePracticeLimit([5,10,20,30].includes(savedLimit)?savedLimit:prefs.count);
+  const auto=prefs.auto && prefs.modes.listening;
   const [manage,setManage]=useState(false);
   const [busy,setBusy]=useState(true);
-  const [message,setMessage]=useState("");
-  const [playing,setPlaying]=useState("");
+  const [notice,setMessage]=usePlaybackMessage(prefs.volume);
+  const [playing,setPlaying]=useState<TrainingItem>();
+  const message=playing ? "正在试听「"+playing.text+"」" : notice;
   const previewSeq=useRef(0);
   const [filter,setFilter]=useState("全部");
   const [query,setQuery]=useState("");
@@ -142,19 +144,35 @@ export function ListeningPage({attempts,onStart,onTrain}:Props) {
     let alive=true;
     scan().then(list=>{if(alive)setInventory(list);}).catch(()=>{if(alive)setMessage("无法读取录音，请打开录音管理重新扫描。");})
       .finally(()=>{if(alive)setBusy(false);});
-    return ()=>{alive=false;stopPronunciation();};
+    return ()=>{alive=false;previewSeq.current++;stopPronunciation();};
   },[]);
 
+  function stopPreview(){
+    previewSeq.current++;
+    stopPronunciation();
+    setPlaying(undefined);
+    setMessage("");
+  }
   function reset(){
-    previewSeq.current++;stopPronunciation();setPlaying("");setMessage("");setPage(0);setQuery("");setFilter("全部");
+    stopPreview();setPage(0);setQuery("");setFilter("全部");
   }
   async function preview(item:TrainingItem){
-    if(playing){previewSeq.current++;stopPronunciation();setPlaying("");setMessage("");return;}
+    if(playing){stopPreview();return;}
     const seq=++previewSeq.current;
-    setPlaying(item.id);setMessage("正在试听「"+item.text+"」");
-    try{const source=await playPronunciation({...item,onlyRecorded:!!resource(inventory,item)});if(seq===previewSeq.current)setMessage(item.text+" · "+source);}
-    catch(e){if(seq===previewSeq.current&&!String(e).includes("取消")) setMessage(e instanceof Error?e.message:String(e));}
-    finally{if(seq===previewSeq.current)setPlaying("");}
+    setPlaying(item);
+    setMessage("");
+    try{
+      const source=await playPronunciation({...item,onlyRecorded:!!resource(inventory,item)});
+      if(seq===previewSeq.current) setMessage(item.text+" · "+source);
+    }catch(e){
+      if(seq!==previewSeq.current) return;
+      const reason=e instanceof Error?e.message:String(e);
+      // A different window may have muted playback since this preview started.
+      if(reason==="播放已取消") setMessage(preferences().volume===0 ? mutedMessage : "");
+      else setMessage(reason);
+    }finally{
+      if(seq===previewSeq.current) setPlaying(undefined);
+    }
   }
   async function update(change?:{item:TrainingItem;file?:File}){
     setBusy(true);setMessage("");
@@ -210,15 +228,16 @@ export function ListeningPage({attempts,onStart,onTrain}:Props) {
     {!manage?<><section className="panel ear-box">
       <div className="section-head"><h3>{stage.title}</h3><span className="soft-label">已有录音 {recorded.length} · 本机可用 {playable.length} / {stage.items.length}</span></div>
       <div className="ear-setup">
-        <div className="segmented" role="group" aria-label="每组题数">{[5,10,20].map(n=><button key={n} className={limit===n?"selected":""} aria-pressed={limit===n} onClick={()=>{setLimit(n);localStorage.setItem('pintype.earLimit',String(n));}}>{n} 题</button>)}</div>
+        <div className="segmented" role="group" aria-label="每组题数">{[5,10,20,30].map(n=><button key={n} className={limit===n?"selected":""} aria-pressed={limit===n} onClick={()=>{setLimit(n);localStorage.setItem('pintype.earLimit',String(n));}}>{n} 题</button>)}</div>
         <label><input type="checkbox" checked={only} onChange={e=>{setOnly(e.target.checked);localStorage.setItem("pintype.earOnly",e.target.checked?"yes":"no");}}/> 只用本地录音</label>
-        <label><input type="checkbox" checked={auto} onChange={e=>{setAuto(e.target.checked);localStorage.setItem("pintype.earAuto",e.target.checked?"yes":"no");}}/> 自动播放</label>
+        <label><input type="checkbox" checked={auto} disabled={!prefs.auto} onChange={e=>{setMode("listening",e.target.checked);}}/> 自动播放{!prefs.auto && "（全局已关闭）"}</label>
         <button className="primary-button" disabled={inactive||!pool.length} onClick={()=>onStart(earDeck(pool,only),limit,stage.title)}>开始听音 · {Math.min(limit,pool.length)} 题 →</button>
       </div>
-      <p>{busy ? "正在扫描本机录音…"
+      <p className="ear-source">{busy ? "正在扫描本机录音…"
         : only && !playable.length && recorded.length ? "这一级没有可用录音，文件格式异常或本机不支持。请到录音管理替换录音，或取消勾选「只用本地录音」。"
-        : only && !playable.length ? "这一级还没有录音，可到录音管理添加，或取消勾选使用本机中文语音。"
-        : only ? "仅使用本机支持的录音格式，不使用合成语音。"
+        : only && !playable.length ? "这一级还没有录音，可到录音管理添加，或取消勾选「只用本地录音」。"
+        : only ? "已启用「只用本地录音」，优先于全局发音来源，不使用合成语音。"
+        : prefs.source==="system" ? "仅使用本机合成语音，不播放本地录音。听不到声音时不会计错。"
         : "优先播放本地示范录音，缺少或无法解码时使用本机中文语音。听不到声音时不会计错。"}</p>
       {message && <p role="status">{message}</p>}
     </section>
@@ -244,7 +263,7 @@ export function ListeningPage({attempts,onStart,onTrain}:Props) {
         return <div className="ear-row" key={item.id}>
           <div title={audioKey(item)}><strong>{item.text}</strong><small>{item.pinyin}</small></div>
           <span>{source?(source.personal?"个人":"内置")+" · "+source.extension.toUpperCase()+(source.format_ok===false?"（格式异常）":formats.includes(source.extension)?"":"（本机不支持）"):"待添加"}</span>
-          <button className="text-link" disabled={locked||!!playing&&playing!==item.id} onClick={()=>void preview(item)}>{playing===item.id?"停止":source?"试听":"听合成"}</button>
+          <button className="text-link" disabled={locked||!!playing&&playing.id!==item.id} onClick={()=>void preview(item)}>{playing?.id===item.id?"停止":source?"试听":"听合成"}</button>
           <label className="ear-file">{source?"替换":"导入"}<input type="file" accept={formats.map(ext=>"."+ext).join(",")} disabled={inactive||!formats.length}
             aria-label={"导入或替换"+item.text} onChange={e=>{
               const file=e.target.files?.[0];e.target.value="";

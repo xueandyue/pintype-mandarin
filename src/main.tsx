@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import { BackupPage } from "./BackupPage";
 import "./styles.css";
+import "./preferences.css";
 
 // Keep recovery independent of App's computed statistics and context providers.
 class RecoveryBoundary extends React.Component<React.PropsWithChildren> {

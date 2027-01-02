@@ -1,3 +1,4 @@
+import {settingsKey} from "./preferences";
 import {invoke,isTauri} from "@tauri-apps/api/core";
 import {useContext,useEffect,useState,type RefObject} from "react";
 import {Collection} from "./Favorites";
@@ -10,7 +11,7 @@ type Settings=Record<string,string>;
 type Listing={folder:string;files:[string,number][]};
 const keys=["plain","dailyTarget","planAudio","paint","ear","earLimit","earAuto","earOnly",
   "arcade.difficulty","arcade.sound","arcade.boss.chapter","arcade.rain.chapter","arcade.sprint.chapter"].map(k=>"pintype."+k);
-keys.push(FLOW_CONFLICTS);
+keys.push(FLOW_CONFLICTS,settingsKey);
 const queues=()=>[...flowQueueKeys(),...gameQueueKeys()];
 function preferences(recovery=false){
   const all:Settings={};

@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { playPronunciation, stopPronunciation } from "./audio";
+import { usePreferences } from "./preferences";
+import { usePlaybackMessage } from "./usePromptVoice";
 import type { TrainingItem } from "./types";
 
 type Phase = "idle"|"asking"|"recording"|"stopping"|"example"|"mine";
-export function SpeakingPractice({items,disabled,onRecordingChange}:{
-  items:TrainingItem[];disabled:boolean;onRecordingChange:(value:boolean)=>void
+export function SpeakingPractice({items,disabled,onRecordingChange,onRecordStart}:{
+  items:TrainingItem[];disabled:boolean;onRecordingChange:(value:boolean)=>void;onRecordStart?:()=>void
 }) {
   const [phase,setPhase]=useState<Phase>("idle");
   const [duration,setDuration]=useState(0);
   const [url,setUrl]=useState("");
-  const [message,setMessage]=useState("");
+  const [message,setMessage]=usePlaybackMessage(usePreferences().volume);
   const [slow,setSlow]=useState(false);
   const recorder=useRef<MediaRecorder|null>(null);
   const stream=useRef<MediaStream|null>(null);
@@ -89,6 +91,7 @@ export function SpeakingPractice({items,disabled,onRecordingChange}:{
         setMessage("已录好。对照时先听示范，再听自己。");
       };
       rec.start();
+      onRecordStart?.();
       setDuration(0);
       change("recording");
       const start=Date.now();
@@ -118,7 +121,7 @@ export function SpeakingPractice({items,disabled,onRecordingChange}:{
         let source="";
         for(const item of items){
           setMessage("正在播放示范 · "+item.text);
-          source=await playPronunciation(item,slow?0.75:1);
+          source=await playPronunciation(item,slow?0.75:1,{single:items.length>1});
           if(!current()) return;
         }
         if(!mine){change("idle");setMessage(source);return;}

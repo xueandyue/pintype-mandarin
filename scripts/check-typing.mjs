@@ -58,6 +58,10 @@ try {
   assert.ok(rows.some(r => r.right > 0));
   const article = readingBank()[1];
   const cells = glyphs(article);
+  const repeated=glyphs({content:"你好。你好。",tokens:Array.from({length:2},()=>[
+    {text:"你",pinyin:"ni3"},{text:"好",pinyin:"hao3"}
+  ]).flat()});
+  assert.deepEqual(repeated.map(c=>c.sentenceId),[1,1,2,2]);
   const initial = newRun(article, cells.length, true);
   const wrong = flowAnswer(initial, cells[0], "sen", 1000);
   assert.equal(wrong.mode, "plain:flow");

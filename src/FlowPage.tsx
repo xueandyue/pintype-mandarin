@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import {usePreferences} from "./preferences";
+import {usePlaybackMessage,usePromptVoice} from "./usePromptVoice";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { plainLetters, spelling, inputStatus } from "./pinyin";
 import { SpeedTrend } from "./SpeedTrend";
@@ -148,7 +150,8 @@ function FlowPractice({round,resumeAgain,onFinished,onBack,onAgain,onRefresh,onR
   const [draft,setDraft]=useState("");
   const [paused,setPaused]=useState(false);
   const [problem,setProblem]=useState("");
-  const [message,setMessage]=useState("");
+  const prefs=usePreferences();
+  const [message,setMessage]=usePlaybackMessage(prefs.volume);
   const [busy,setBusy]=useState(false);
   const [elapsed,setElapsed]=useState(run.elapsed);
   const input=useRef<HTMLInputElement>(null);
@@ -159,6 +162,18 @@ function FlowPractice({round,resumeAgain,onFinished,onBack,onAgain,onRefresh,onR
   const justComposed=useRef<string|null>(null);
   const done=run.cursor===run.total;
   const cell=cells[run.cursor];
+  const context=cell?.context;
+  const replayContext=useCallback(()=>{
+    if(!context) return;
+    const ticket=latest.current;
+    void playPronunciation({id:"flow",text:context,pinyin:"",context})
+      .then(source=>{ if(ticket===latest.current) setMessage(source); })
+      .catch(e=>{
+        const reason=e instanceof Error ? e.message : String(e);
+        if(ticket===latest.current && !reason.includes("取消")) setMessage(reason);
+      });
+  },[context]);
+  usePromptVoice("flow",cell && !paused && !problem ? {text:cell.sentence,pinyin:""} : undefined,cell?.sentenceId,replayContext);
   const {accuracy,speed,clock:time}=metrics(run,elapsed);
   const now=()=>Math.round(clock.current.base+(clock.current.since ? performance.now()-clock.current.since : 0));
   function begin() { if(!clock.current.since) clock.current.since=performance.now(); }
@@ -224,7 +239,6 @@ function FlowPractice({round,resumeAgain,onFinished,onBack,onAgain,onRefresh,onR
   function submit(value:string,hint=false) {
     if(paused || done || problem) return;
     begin();
-    stopPronunciation();
     persist(flowAnswer(run,cell,value.trim(),now(),hint));
   }
   async function leave() {
@@ -311,9 +325,9 @@ function FlowPractice({round,resumeAgain,onFinished,onBack,onAgain,onRefresh,onR
   const start=Math.floor(run.cursor/8)*8;
   const mistake=run.correcting;
   const live=inputStatus(cell.pinyin,draft,!!run.plain);
-  const off=live.wrong;
+  const off=prefs.live && live.wrong;
   const letters=spelling(cell.pinyin);
-  const feedback=!draft && cell.text.endsWith("儿") && cell.text.length>1 ? (run.plain?"儿化连写，韵母后加 r。":"儿化连写，韵母后加 r，再输入声调数字。") : off ? "拼写有偏差，退格修改或按 Enter 提交。" : live.needsTone ? "拼写匹配，请补上声调。" :
+  const feedback=draft && !prefs.live ? "" : !draft && cell.text.endsWith("儿") && cell.text.length>1 ? (run.plain?"儿化连写，韵母后加 r。":"儿化连写，韵母后加 r，再输入声调数字。") : off ? "拼写有偏差，退格修改或按 Enter 提交。" : prefs.tones && live.needsTone ? "拼写匹配，请补上声调。" :
     draft ? (live.done ? "按空格或 Enter 提交。" : "当前拼写匹配，继续输入。") :
     run.cursor ? (run.plain?"拼对一个字自动前进，无需空格。":"输入声调数字后自动前进，标点无需输入。") : "英文输入法 · 首次键入开始计时 · 查看提示记为首答错误";
   return <div className="content-page flow-practice">
@@ -342,12 +356,7 @@ function FlowPractice({round,resumeAgain,onFinished,onBack,onAgain,onRefresh,onR
             if(e.nativeEvent.isComposing) return;
             if(e.key==="Enter" || e.key===" ") {e.preventDefault();if(draft && !e.repeat) submit(draft);}
           }}/>
-        <button className="text-link" onClick={()=>{
-          const ticket=latest.current;
-          void playPronunciation({id:"flow",text:cell.context,pinyin:"",context:cell.context})
-            .then(source=>{ if(ticket===latest.current) setMessage(source); })
-            .catch(e=>{ if(ticket===latest.current && !String(e).includes("取消")) setMessage(String(e)); });
-        }}>听语境</button>
+        <button className="text-link" onClick={replayContext}>听语境</button>
         {!mistake && <button className="text-link" onClick={()=>submit("",true)}>不会，提示</button>}
       </div>
       <div className="flow-feedback" role="status">{mistake && <span>{mistake.typed||"已查看提示"} → <b>{run.plain?letters:cell.pinyin}</b>　{mistake.tags.join(" · ")}，请重新输入</span>}

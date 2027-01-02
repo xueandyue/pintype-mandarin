@@ -1,10 +1,10 @@
 # macOS 安装与开发
 
-1.1.0 的目标系统为 macOS 13 及以上。实机录音、朗读、安装和升级仍需验收。
+1.2.0 的目标系统为 macOS 13 及以上。实机录音、朗读、安装和升级仍需验收。
 
 ## 安装与使用
 
-1. 在「关于本机」查看芯片。Apple 芯片选 aarch64，Intel 选 x64。发布后从 Releases 下载对应 DMG 和同名 .sha256，在下载目录运行 `shasum -a 256 -c PinType-1.1.0-aarch64.dmg.sha256`，Intel 用户替换文件名。
+1. 在「关于本机」查看芯片。Apple 芯片选 aarch64，Intel 选 x64。发布后从 Releases 下载对应 DMG 和同名 .sha256，在下载目录运行 `shasum -a 256 -c PinType-1.2.0-aarch64.dmg.sha256`，Intel 用户替换文件名。
 2. 核对通过后打开磁盘映像，将应用拖到「应用程序」，推出映像后启动。PR 和手动演练的测试包未使用 Developer ID 签名，若系统阻止打开，请等待已公证的版本或自行从源码构建。
 3. 在「系统设置 → 辅助功能 → 朗读内容」下载普通话系统声音，重启拼练。若 WebView 没有提供本地中文声音，可使用自备录音。不会选择标为在线的语音。没有本机普通话时，可在「听音与跟读」手动选择本机台湾国语，仅本次运行有效，读音可能与判分标准不同。
 4. 首次跟读时允许麦克风访问。若曾拒绝，在「系统设置 → 隐私与安全性 → 麦克风」授权后重启。练习时切换到英文输入源。技能键为 Shift + 空格，也可点击技能。
@@ -22,7 +22,7 @@ npm test
 npm run build
 cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
-bash scripts/package-macos.sh v1.1.0
+bash scripts/package-macos.sh v1.2.0
 ```
 
 脚本在临时目录完成两个 DMG 的构建后验证和校验值检查，全部通过后才更新 release/。更新失败时会尝试恢复上一套文件。标签构建只创建 GitHub 草稿。CI 使用合成数据在 Windows 和 macOS 间双向恢复备份，并交叉检查 Intel 编译。发布前需在两种硬件上复核干净安装、升级、离线朗读、录音授权与拒绝、回放、五种游戏、中文路径、取消选取、重名保护、备份迁移及 CSV 和 JSON 导出。分发前用全新用户环境复核 Gatekeeper 首次启动。

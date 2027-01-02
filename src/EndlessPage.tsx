@@ -1,3 +1,5 @@
+import {usePromptVoice} from "./usePromptVoice";
+import {updatePreferences, usePreferences} from "./preferences";
 import { useEffect, useRef, useState } from "react";
 import { currentWord, fly, fork, land, launch, legSize, resumeFlight, steer, timeLimit, type Flight } from "./endless";
 import { paints, type Growth } from "./growth";
@@ -13,7 +15,10 @@ type Props={
 };
 type Move={next:Flight;attempt?:AttemptInput;leave?:boolean;saved?:boolean};
 export function EndlessPage({snapshot,growth,onActive,onRefresh,onReview,onGrowth}:Props){
-  const [sound,setSound]=useState(()=>localStorage.getItem("pintype.arcade.sound")==="true");
+  const {sound}=usePreferences();
+  // The countdown's submit callback must see changes without restarting the timer.
+  const soundRef=useRef(sound);
+  soundRef.current=sound;
   const audio=useRef<AudioContext|null>(null);
   function chime(correct:boolean,combo:number){
     try{
@@ -58,6 +63,7 @@ export function EndlessPage({snapshot,growth,onActive,onRefresh,onReview,onGrowt
   const best=logs.reduce((n,r)=>Math.max(n,r.score),0);
   const f=flight;
   const asking=f?.active && !f.feedback && !fork(f);
+  const voiceNotice=usePromptVoice("endless",f && asking && !paused && !error ? currentWord(f) : undefined);
 
   useEffect(()=>{alive.current=true;return ()=>{alive.current=false;onActive(false);void audio.current?.close();};},[]);
   function show(next?:Flight){
@@ -101,7 +107,7 @@ export function EndlessPage({snapshot,growth,onActive,onRefresh,onReview,onGrowt
     const t=elapsed();
     if(!skip&&!text.current.trim() && t<timeLimit(f)) return;
     const move=fly(f,skip?"":text.current,t);
-    if(sound) chime(move.attempt.correct,move.next.combo);
+    if(soundRef.current) chime(move.attempt.correct,move.next.combo);
     void store(move);
   }
   function pause(){
@@ -176,8 +182,7 @@ export function EndlessPage({snapshot,growth,onActive,onRefresh,onReview,onGrowt
         <div className="air-row"><button className="text-link" disabled={busy} onClick={onGrowth}>Lv.{growth.level} · 查看任务与成就 →</button>
           <label><input type="checkbox" checked={sound} onChange={e=>{
             const value=e.target.checked;
-            setSound(value);localStorage.setItem("pintype.arcade.sound",String(value));
-            if(value)chime(true,1);
+            if(updatePreferences({sound:value}) && value) chime(true,1);
           }}/> 游戏音效</label></div>
       </div>
     </section>
@@ -234,7 +239,7 @@ export function EndlessPage({snapshot,growth,onActive,onRefresh,onReview,onGrowt
               <button className="primary-button" disabled={busy||!draft.trim()} onClick={()=>submit()}>提交</button>
               <button className="text-link" disabled={busy} onClick={()=>submit(true)}>跳过</button>
             </div>
-            <div className="air-row air-banner"><span key={f.turns} role="status">{f.banner}</span><span>Lv.{growth.level}　任务 {growth.done} / 3</span></div>
+            <div className="air-row air-banner"><span key={f.turns} role="status">{f.banner}{voiceNotice && " · "+voiceNotice}</span><span>Lv.{growth.level}　任务 {growth.done} / 3</span></div>
           </>}
       </div>
     </section>

@@ -18,5 +18,5 @@ export type SpeedDay = { day:string; plain:boolean; runs:number; chars:number; e
 export type Favorite={text:string;pinyin:string;context:string};
 export type Snapshot = { favorites:Favorite[];favorite_articles:number[]; flights:import('./endless').FlightRecord[]; speed_days: SpeedDay[]; flows: FlowRun[]; papers: Paper[]; recent: Attempt[]; attempts: Attempt[]; mistakes: Mistake[]; words: CustomWord[]; articles: Article[]; progress: ArticleProgress[]; daily_counts: DailyCount[]; mode_counts: Record<string, number>; correct_count: number; today_count: number; streak_days: number; total_count: number };
 export type AttemptInput = { endless?:import('./endless').Flight; survival?: import("./survival").Trip; flow?: FlowRun; item_text: string; expected: string; typed: string; correct: boolean; mode: string; elapsed_ms: number; tags: string[]; progress?: ArticleProgress; context?: string; paper?: Paper; event_id?: string };
-export type PageKey = "backup" | "growth" | "flow" | "home" | "assessment" | "contrast" | "listening" | "pinyin" | "words" | "article" | "mistakes" | "stats" | "library";
+export type PageKey = "settings" | "backup" | "growth" | "flow" | "home" | "assessment" | "contrast" | "listening" | "pinyin" | "words" | "article" | "mistakes" | "stats" | "library";
 export type GameMode = "rain" | "sprint" | "survival" | "boss";

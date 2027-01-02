@@ -3,6 +3,8 @@ import { PaperChange } from "./ProgressCheck";
 import { paperDay } from "./outcomes";
 import { guides, makePaper, pairDeck, pairs, profile, report, topics, writtenReport } from "./coach";
 import { playPronunciation, stopPronunciation } from "./audio";
+import { usePreferences } from "./preferences";
+import { usePlaybackMessage } from "./usePromptVoice";
 import { SpeakingPractice } from "./SpeakingPractice";
 import type { Paper, Snapshot, TrainingItem } from "./types";
 import "./coach.css";
@@ -80,14 +82,20 @@ export function ContrastPage({initial,onStart}: {initial:number;onStart:(items:T
   const [index,setIndex]=useState(initial);
   const [playing,setPlaying]=useState(false);
   const [recording,setRecording]=useState(false);
-  const [status,setStatus]=useState("");
+  const [status,setStatus]=usePlaybackMessage(usePreferences().volume);
   const [example,setExample]=useState(0);
   const block=Math.floor(example/8);
   const pair=pairs[index][example];
   useEffect(()=>()=>stopPronunciation(),[]);
   async function listen(items:TrainingItem[], speed=1) {
     setPlaying(true);
-    try { for (const item of items) { setStatus("正在播放「"+item.text+"」"); const source=await playPronunciation(item,speed); setStatus(source); } }
+    try {
+      for (const item of items) {
+        setStatus("正在播放「"+item.text+"」");
+        const source=await playPronunciation(item,speed,{single:items.length>1});
+        setStatus(source);
+      }
+    }
     catch (e) {setStatus(e instanceof Error?e.message:"语音不可用，请尝试拼写练习。");}
     finally {setPlaying(false);}
   }
